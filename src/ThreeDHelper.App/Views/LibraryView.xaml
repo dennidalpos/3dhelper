@@ -19,11 +19,12 @@
             </Grid.ColumnDefinitions>
 
             <DockPanel>
-                <UniformGrid DockPanel.Dock="Bottom" Rows="1" Margin="0,6,0,0">
-                    <Button Content="Nuova" Command="{Binding AddCategoryCommand}" HorizontalAlignment="Stretch" Margin="0,0,4,0" Padding="4,5" ToolTip="Crea una categoria, anche dentro quella selezionata" />
-                    <Button Content="Rinomina" Command="{Binding RenameCategoryCommand}" HorizontalAlignment="Stretch" Margin="0,0,4,0" Padding="4,5" ToolTip="Solo per le tue categorie" ToolTipService.ShowOnDisabled="True" />
-                    <Button Content="Togli" Command="{Binding RemoveCategoryCommand}" HorizontalAlignment="Stretch" Padding="4,5" ToolTip="Solo per le tue categorie vuote: i progetti non si eliminano mai" ToolTipService.ShowOnDisabled="True" />
+                <UniformGrid DockPanel.Dock="Bottom" Rows="1" Margin="0,2,0,0">
+                    <Button Content="Nuova" AutomationProperties.Name="Nuova categoria" Command="{Binding AddCategoryCommand}" HorizontalAlignment="Stretch" Margin="0,0,4,0" Padding="4,5" ToolTip="Crea una categoria, anche dentro quella selezionata" />
+                    <Button Content="Rinomina" AutomationProperties.Name="Rinomina categoria" Command="{Binding RenameCategoryCommand}" HorizontalAlignment="Stretch" Margin="0,0,4,0" Padding="4,5" ToolTip="Solo per le tue categorie" ToolTipService.ShowOnDisabled="True" />
+                    <Button Content="Togli" AutomationProperties.Name="Togli categoria" Command="{Binding RemoveCategoryCommand}" HorizontalAlignment="Stretch" Padding="4,5" ToolTip="Solo per le tue categorie vuote: i progetti non si eliminano mai" ToolTipService.ShowOnDisabled="True" />
                 </UniformGrid>
+                <TextBlock DockPanel.Dock="Bottom" Text="Categorie" Style="{StaticResource Secondary}" Margin="2,6,0,0" />
                 <TreeView x:Name="Folders" ItemsSource="{Binding Tree}" SelectedItemChanged="OnNodeSelected" AutomationProperties.Name="Cartelle e progetti"
                       VirtualizingPanel.IsVirtualizing="True" ScrollViewer.HorizontalScrollBarVisibility="Auto">
                 <TreeView.ItemContainerStyle>
@@ -43,23 +44,27 @@
             </DockPanel>
             <GridSplitter Grid.Column="1" Style="{StaticResource Splitter}" AutomationProperties.Name="Larghezza delle cartelle" />
 
-            <DockPanel Grid.Column="2">
-                <DockPanel DockPanel.Dock="Top" Margin="4,0,4,8">
-                    <c:IconButton DockPanel.Dock="Right" Glyph="&#xE72C;" Label="Rileggi la libreria" Command="{Binding RefreshCommand}" Margin="8,0,0,0" />
+            <DockPanel Grid.Column="2" SizeChanged="OnListSizeChanged">
+                <!-- In poco spazio i pulsanti passano sotto la ricerca: li sposta OnListSizeChanged. -->
+                <DockPanel x:Name="Toolbar" DockPanel.Dock="Top" Margin="4,0,4,8">
+                    <DockPanel x:Name="Actions" DockPanel.Dock="Right">
+                    <c:IconButton DockPanel.Dock="Right" Glyph="&#xE72C;" Label="Rileggi la libreria" ToolTip="Rileggi la libreria (F5)" Command="{Binding RefreshCommand}" Margin="8,0,0,0" />
                     <Button DockPanel.Dock="Right" Style="{DynamicResource AccentButtonStyle}" Content="Importa…" Command="{Binding ImportFilesCommand}" Margin="8,0,0,0" ToolTip="Puoi anche trascinare ZIP, modelli o cartelle nella finestra" />
                     <Button DockPanel.Dock="Right" Content="Cartelle" Command="{Binding ManageRootsCommand}" Margin="8,0,0,0" ToolTip="Cartelle della libreria: aggiungi, togli, apri o cambia ordine" />
-                    <ComboBox DockPanel.Dock="Right" Width="150" Margin="8,0,0,0" ItemsSource="{Binding RootFilters}" DisplayMemberPath="Label" SelectedValuePath="Path" SelectedValue="{Binding RootFilter}"
+                    <ComboBox x:Name="RootBox" Width="150" Margin="8,0,0,0" ItemsSource="{Binding RootFilters}" DisplayMemberPath="Label" SelectedValuePath="Path" SelectedValue="{Binding RootFilter}"
                               Visibility="{Binding HasManyRoots, Converter={StaticResource BoolToVisible}}" ToolTip="Mostra i progetti di una sola cartella" AutomationProperties.Name="Cartella mostrata" />
-                    <c:SearchBox Placeholder="Cerca nella libreria" Text="{Binding SearchText, Delay=200}" ToolTip="Cerca per nome, categoria, autore, codice Thingiverse, note o file" />
+                    </DockPanel>
+                    <c:SearchBox x:Name="Search" Placeholder="Cerca nella libreria" Text="{Binding SearchText, Delay=200}" ToolTip="Cerca per nome, categoria, autore, codice Thingiverse, note o file (Ctrl+F)" />
                 </DockPanel>
                 <DockPanel DockPanel.Dock="Bottom" Margin="6,4,4,0">
                     <ToggleButton DockPanel.Dock="Right" Content="Elenco" IsChecked="{Binding ShowAsList}" Margin="8,0,0,0" ToolTip="Mostra i progetti in righe compatte" />
-                    <Slider DockPanel.Dock="Right" Width="110" Minimum="110" Maximum="320" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding CardSize, Delay=150}" VerticalAlignment="Center"
-                            ToolTip="Grandezza delle anteprime" AutomationProperties.Name="Grandezza delle anteprime" Visibility="{Binding ShowAsList, Converter={StaticResource AbsentToVisible}}" />
+                    <Border x:Name="SizeArea" DockPanel.Dock="Right" Margin="8,0,0,0"><Slider Width="110" Minimum="110" Maximum="320" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding CardSize, Delay=150}" VerticalAlignment="Center"
+                            ToolTip="Grandezza delle anteprime" AutomationProperties.Name="Grandezza delle anteprime" Visibility="{Binding ShowAsList, Converter={StaticResource AbsentToVisible}}" /></Border>
+                    <ComboBox DockPanel.Dock="Right" Width="150" Margin="8,0,0,0" ItemsSource="{Binding SortChoices}" DisplayMemberPath="Label" SelectedItem="{Binding Sort}" ToolTip="Ordine dei progetti" AutomationProperties.Name="Ordine dei progetti" />
                     <TextBlock Text="{Binding Summary}" Style="{StaticResource Secondary}" VerticalAlignment="Center" />
                 </DockPanel>
                 <Grid>
-                <ListBox ItemsSource="{Binding View}" SelectedItem="{Binding SelectedCard}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Progetti">
+                <ListBox x:Name="Projects" SelectionChanged="OnProjectSelected" ItemsSource="{Binding View}" SelectedItem="{Binding SelectedCard}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Progetti">
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                             <Setter Property="AutomationProperties.Name" Value="{Binding FullName}" />
@@ -75,7 +80,7 @@
                             <Setter Property="ItemTemplate">
                                 <Setter.Value>
                                     <DataTemplate>
-                                        <StackPanel Width="{Binding DataContext.CardSize, RelativeSource={RelativeSource AncestorType=ListBox}}" ToolTip="{Binding FullName}" Opacity="{Binding Opacity}">
+                                        <StackPanel Width="{Binding DataContext.CardSize, RelativeSource={RelativeSource AncestorType=ListBox}}" ToolTip="{Binding Tip}" Opacity="{Binding Opacity}">
                                             <Grid Height="{Binding DataContext.CardImageHeight, RelativeSource={RelativeSource AncestorType=ListBox}}">
                                                 <c:PreviewFrame Source="{Binding Thumbnail}" Message="{Binding PreviewMessage}" MessageDetail="{Binding Problem}" Padding="6" />
                                                 <TextBlock Text="&#xE735;" Style="{StaticResource Icon}" Foreground="Gold" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" AutomationProperties.Name="Preferito"
@@ -85,7 +90,7 @@
                                                     <Border Style="{StaticResource Badge}" ToolTip="{Binding DuplicateLabel}" Visibility="{Binding DuplicateLabel, Converter={StaticResource PresentToVisible}}"><TextBlock Text="{Binding DuplicateBadge}" FontSize="11" Foreground="{StaticResource PreviewForeground}" TextTrimming="CharacterEllipsis" /></Border>
                                                 </StackPanel>
                                             </Grid>
-                                            <TextBlock Text="{Binding FileName}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="18" LineStackingStrategy="BlockLineHeight" Height="36" Margin="2,4,2,0" />
+                                            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="18" LineStackingStrategy="BlockLineHeight" Height="36" Margin="2,4,2,0" />
                                             <TextBlock Text="{Binding Author}" Style="{StaticResource Secondary}" Margin="2,2,2,0" />
                                             <TextBlock Text="{Binding Models}" Style="{StaticResource Secondary}" Margin="2,0" />
                                             <TextBlock Text="{Binding CategoryTitle}" Style="{StaticResource Secondary}" Margin="2,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding CategoryTitle}" />
@@ -106,17 +111,17 @@
                                     <Setter Property="ItemTemplate">
                                         <Setter.Value>
                                             <DataTemplate>
-                                                <DockPanel Opacity="{Binding Opacity}" ToolTip="{Binding FullName}">
+                                                <DockPanel Opacity="{Binding Opacity}" ToolTip="{Binding Tip}">
                                                     <c:PreviewFrame Width="44" Height="38" Padding="2" Source="{Binding Thumbnail}" ToolTip="{Binding PreviewMessage}" Margin="0,0,10,0" />
                                                     <StackPanel VerticalAlignment="Center">
                                                         <DockPanel>
                                                             <TextBlock Text="&#xE735;" Style="{StaticResource Icon}" FontSize="12" Foreground="Gold" Margin="0,0,6,0" AutomationProperties.Name="Preferito"
                                                                        Visibility="{Binding Project.Metadata.Favorite, Converter={StaticResource BoolToVisible}}" />
-                                                            <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
                                                         </DockPanel>
                                                         <TextBlock Style="{StaticResource Secondary}"><Run Text="{Binding Author, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Models, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding CategoryTitle, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Code, Mode=OneWay}" /></TextBlock>
-                                                        <TextBlock Text="Cartella non disponibile" FontSize="12" Foreground="{StaticResource StateWarning}" Visibility="{Binding IsAvailable, Converter={StaticResource AbsentToVisible}}" />
-                                                        <TextBlock Text="{Binding DuplicateLabel}" FontSize="12" Foreground="{StaticResource StateWarning}" Visibility="{Binding DuplicateLabel, Converter={StaticResource PresentToVisible}}" />
+                                                        <TextBlock Text="Cartella non disponibile" Style="{StaticResource WarningInList}" Visibility="{Binding IsAvailable, Converter={StaticResource AbsentToVisible}}" />
+                                                        <TextBlock Text="{Binding DuplicateLabel}" Style="{StaticResource WarningInList}" Visibility="{Binding DuplicateLabel, Converter={StaticResource PresentToVisible}}" />
                                                     </StackPanel>
                                                 </DockPanel>
                                             </DataTemplate>

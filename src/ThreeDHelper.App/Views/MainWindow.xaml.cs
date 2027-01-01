@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 using ThreeDHelper.Infrastructure;
 using ThreeDHelper.Ui.ViewModels;
 
@@ -62,14 +63,42 @@ public partial class MainWindow : Window
 
     private void OnBadge(object sender, RoutedEventArgs e) => SiteTab.IsSelected = true;
 
+    private void OnShortcut(object sender, KeyEventArgs e) => e.Handled = RunShortcut(e.Key, Keyboard.Modifiers);
+
+    internal bool RunShortcut(Key key, ModifierKeys modifiers)
+    {
+        // Nella scheda Thingiverse i tasti sono del sito.
+        if (SiteTab.IsSelected) return false;
+        var library = _model.Library;
+        ICommand? command = null;
+        switch (key, modifiers)
+        {
+            case (Key.F, ModifierKeys.Control) when library.HasRoot:
+                LibraryTab.IsSelected = true;
+                // La scheda appena scelta compare al prossimo layout: prima non può ricevere il cursore.
+                Dispatcher.BeginInvoke(LibraryPage.FocusSearch, System.Windows.Threading.DispatcherPriority.Input);
+                return true;
+            case (Key.S, ModifierKeys.Control) when LibraryTab.IsSelected: command = library.Detail?.SaveCommand; break;
+            case (Key.F5, ModifierKeys.None) when LibraryTab.IsSelected: command = library.RefreshCommand; break;
+        }
+        if (command?.CanExecute(null) != true) return false;
+        command.Execute(null);
+        return true;
+    }
+
     private void OnDragOver(object sender, DragEventArgs e)
     {
-        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        var files = e.Data.GetDataPresent(DataFormats.FileDrop);
+        e.Effects = files ? DragDropEffects.Copy : DragDropEffects.None;
+        DropHint.Visibility = files ? Visibility.Visible : Visibility.Collapsed;
         e.Handled = true;
     }
 
+    private void OnDragLeave(object sender, DragEventArgs e) => DropHint.Visibility = Visibility.Collapsed;
+
     private void OnDrop(object sender, DragEventArgs e)
     {
+        DropHint.Visibility = Visibility.Collapsed;
         // Esplora file resta bloccato finché questo gestore non termina: il dialogo si apre subito dopo.
         if (e.Data.GetData(DataFormats.FileDrop) is string[] paths) Dispatcher.BeginInvoke(async () => await _model.Library.ImportAsync(paths));
     }

@@ -313,7 +313,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         }
         catch (ArgumentException e)
         {
-            _status.Message = e.Message;
+            _status.ShowProblem(e.Message);
         }
     }
 
@@ -389,7 +389,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
             "Sposta nel Cestino", "Elimina definitivamente");
         if (answer is null) return;
         if (answer == false && MessageDialog.Ask("Elimina definitivamente",
-            $"{what} verrà cancellato dal disco senza passare dal Cestino.\nL'operazione non può essere annullata.", "Elimina definitivamente") != true) return;
+            $"{what} verrà cancellato dal disco senza passare dal Cestino.\nL'operazione non può essere annullata.", "Elimina definitivamente", danger: true) != true) return;
         await _library.DeleteProjectAsync(Project, permanent: answer == false);
     });
 
@@ -413,7 +413,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
             "Sposta nel Cestino", "Elimina definitivamente");
         if (answer is null) return;
         if (answer == false && MessageDialog.Ask("Elimina definitivamente",
-            $"{name} verrà cancellato dal disco senza passare dal Cestino.\nL'operazione non può essere annullata.", "Elimina definitivamente") != true) return;
+            $"{name} verrà cancellato dal disco senza passare dal Cestino.\nL'operazione non può essere annullata.", "Elimina definitivamente", danger: true) != true) return;
         // La rilettura ricarica il pannello: prima si decide delle modifiche in corso.
         if (await _library.ConfirmLeaveAsync()) await _library.DeleteFileAsync(Project, file, permanent: answer == false);
     }

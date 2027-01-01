@@ -2,17 +2,21 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="clr-namespace:ThreeDHelper.Ui.Views"
-        Title="3dhelper" Icon="/Assets/3dhelper.ico" Width="1600" Height="900" MinWidth="1000" MinHeight="600" WindowStartupLocation="CenterScreen"
-        AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop" Loaded="OnLoaded" Closing="OnClosing">
+        Title="3dhelper" Icon="/3dhelper;component/Assets/3dhelper.ico" Width="1600" Height="900" MinWidth="1000" MinHeight="600" WindowStartupLocation="CenterScreen"
+        AllowDrop="True" DragOver="OnDragOver" DragLeave="OnDragLeave" Drop="OnDrop" KeyDown="OnShortcut" Loaded="OnLoaded" Closing="OnClosing">
+    <Grid>
     <DockPanel>
         <StatusBar DockPanel.Dock="Bottom" Padding="8,2">
+            <StatusBarItem DockPanel.Dock="Right" Visibility="{Binding Status.CanStop, Converter={StaticResource BoolToVisible}}">
+                <Button Content="Interrompi" Command="{Binding Status.StopCommand}" Padding="10,2" ToolTip="Si ferma dopo il progetto in corso. Quelli già completati restano e si possono annullare." />
+            </StatusBarItem>
             <StatusBarItem DockPanel.Dock="Right">
                 <ProgressBar Width="120" IsIndeterminate="{Binding Status.IsBusy}" Visibility="{Binding Status.IsBusy, Converter={StaticResource BoolToVisible}}" AutomationProperties.Name="Operazione in corso" />
             </StatusBarItem>
             <StatusBarItem DockPanel.Dock="Right"><TextBlock Text="{Binding Status.PreviewProgress}" /></StatusBarItem>
             <StatusBarItem>
                 <DockPanel>
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" Foreground="{StaticResource StateWarning}" Margin="0,0,8,0" AutomationProperties.Name="Problema" Visibility="{Binding Status.IsProblem, Converter={StaticResource BoolToVisible}}" />
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" Foreground="{DynamicResource SystemFillColorCautionBrush}" Margin="0,0,8,0" AutomationProperties.Name="Problema" Visibility="{Binding Status.IsProblem, Converter={StaticResource BoolToVisible}}" />
                     <TextBlock Text="{Binding Status.Message}" ToolTip="{Binding Status.Message}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
                 </DockPanel>
             </StatusBarItem>
@@ -30,7 +34,7 @@
         </Border>
         <Grid>
         <TabControl x:Name="Tabs">
-            <TabItem Header="Libreria"><v:LibraryView DataContext="{Binding Library}" /></TabItem>
+            <TabItem x:Name="LibraryTab" Header="Libreria"><v:LibraryView x:Name="LibraryPage" DataContext="{Binding Library}" /></TabItem>
             <TabItem x:Name="SiteTab" Header="Thingiverse"><v:OnlineView DataContext="{Binding Online}" /></TabItem>
             <TabItem x:Name="ReorganizeTab" Header="Riordina"><v:ReorganizeView DataContext="{Binding Reorganize}" /></TabItem>
             <TabItem Header="Impostazioni"><v:SettingsView DataContext="{Binding Settings}" /></TabItem>
@@ -43,15 +47,22 @@
                             <Setter Property="Fill" Value="Gray" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding Online.Session}" Value="SignedIn"><Setter Property="Fill" Value="{StaticResource StateGood}" /></DataTrigger>
-                                <DataTrigger Binding="{Binding Online.Session}" Value="SignedOut"><Setter Property="Fill" Value="{StaticResource StateWarning}" /></DataTrigger>
+                                <DataTrigger Binding="{Binding Online.Session}" Value="SignedOut"><Setter Property="Fill" Value="{DynamicResource SystemFillColorCautionBrush}" /></DataTrigger>
                                 <DataTrigger Binding="{Binding Online.Session}" Value="Check"><Setter Property="Fill" Value="{StaticResource StateProblem}" /></DataTrigger>
                             </Style.Triggers>
                         </Style>
                     </Ellipse.Style>
                 </Ellipse>
-                <TextBlock Text="Thingiverse" FontSize="12" />
+                <TextBlock Text="{Binding Online.SessionName}" FontSize="12" />
             </StackPanel>
         </Button>
         </Grid>
     </DockPanel>
+    <Border x:Name="DropHint" Visibility="Collapsed" IsHitTestVisible="False" Margin="8" CornerRadius="8" BorderThickness="2" BorderBrush="{DynamicResource {x:Static SystemColors.AccentColorBrushKey}}" Background="#D9262A31">
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+            <TextBlock Text="Rilascia per importare" Style="{StaticResource Heading}" Foreground="White" TextAlignment="Center" />
+            <TextBlock Text="ZIP, modelli o cartelle. Prima di importare puoi controllare la categoria." Style="{StaticResource OnPreview}" Margin="0,8,0,0" />
+        </StackPanel>
+    </Border>
+    </Grid>
 </Window>

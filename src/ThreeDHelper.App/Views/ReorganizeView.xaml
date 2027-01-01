@@ -16,7 +16,7 @@
                 <ComboBox Width="220" Margin="0,0,24,4" ItemsSource="{Binding Library.Roots}" SelectedItem="{Binding SelectedRoot}"
                           Visibility="{Binding Library.HasManyRoots, Converter={StaticResource BoolToVisible}}" ToolTip="Cartella da riordinare: il riordino non attraversa le cartelle" AutomationProperties.Name="Cartella da riordinare">
                     <ComboBox.ItemTemplate>
-                        <DataTemplate><TextBlock Text="{Binding Mode=OneWay}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Mode=OneWay}" /></DataTemplate>
+                        <DataTemplate><TextBlock Text="{Binding Converter={StaticResource FolderLabel}}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Mode=OneWay}" /></DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
                 <Button Content="Calcola proposte" Command="{Binding ComputeCommand}" Margin="0,0,8,4" />

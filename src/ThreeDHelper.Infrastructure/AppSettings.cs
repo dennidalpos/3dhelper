@@ -21,6 +21,8 @@ public sealed record AppSettings
     public double CardSize { get; init; } = DefaultCardSize;
     /// <summary>Larghezza delle anteprime di modelli e foto nel pannello del progetto.</summary>
     public double ModelSize { get; init; } = DefaultModelSize;
+    /// <summary>Ordine dei progetti nella libreria: name, author, category o date.</summary>
+    public string SortBy { get; init; } = "name";
     /// <summary>Dopo una proposta confermata sposta gli originali nel Cestino.</summary>
     public bool RecycleOriginals { get; init; } = true;
     /// <summary>Ultimo stato letto sul sito: il badge lo mostra prima che il browser parta.</summary>

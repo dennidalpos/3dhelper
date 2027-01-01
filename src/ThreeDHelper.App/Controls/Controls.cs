@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 
@@ -54,6 +56,56 @@ public sealed class SearchBox : Control
 
     public string Text { get => (string)GetValue(TextProperty); set => SetValue(TextProperty, value); }
     public string? Placeholder { get => (string?)GetValue(PlaceholderProperty); set => SetValue(PlaceholderProperty, value); }
+
+    /// <summary>Porta il cursore nel campo e ne seleziona il testo.</summary>
+    public void FocusText()
+    {
+        if (GetTemplateChild("Input") is not TextBox input) return;
+        input.Focus();
+        input.SelectAll();
+    }
+}
+
+/// <summary>Campo per un numero, con virgola o punto decimale. Il testo resta come lo si scrive: un binding diretto leggerebbe "12,5" come 125.</summary>
+public sealed class NumberBox : TextBox
+{
+    public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(nameof(Value), typeof(double), typeof(NumberBox),
+        new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (d, _) => ((NumberBox)d).ShowValue(force: false)));
+
+    public NumberBox()
+    {
+        SetResourceReference(StyleProperty, typeof(TextBox));
+        ShowValue(force: true);
+    }
+
+    public double Value { get => (double)GetValue(ValueProperty); set => SetValue(ValueProperty, value); }
+
+    public static bool TryRead(string text, out double value) =>
+        double.TryParse(text.Replace(',', '.'), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite, CultureInfo.InvariantCulture, out value)
+        && double.IsFinite(value);
+
+    protected override void OnTextChanged(TextChangedEventArgs e)
+    {
+        base.OnTextChanged(e);
+        var valid = TryRead(Text, out var value);
+        if (valid) SetCurrentValue(ValueProperty, value);
+        if (GetBindingExpression(ValueProperty) is not { } binding) return;
+        if (valid) Validation.ClearInvalid(binding);
+        else Validation.MarkInvalid(binding, new ValidationError(new ExceptionValidationRule(), binding, "Scrivi un numero, per esempio 12,5.", null));
+    }
+
+    /// <summary>Uscendo dal campo si vede il numero davvero usato, anche se il testo non era valido.</summary>
+    protected override void OnLostKeyboardFocus(KeyboardFocusChangedEventArgs e)
+    {
+        base.OnLostKeyboardFocus(e);
+        ShowValue(force: true);
+        GetBindingExpression(ValueProperty)?.UpdateSource();
+    }
+
+    private void ShowValue(bool force)
+    {
+        if (force || !TryRead(Text, out var shown) || shown != Value) Text = Value.ToString("0.######", CultureInfo.GetCultureInfo("it-IT"));
+    }
 }
 
 /// <summary>Pulsante con la sola icona: l'etichetta diventa suggerimento e nome accessibile.</summary>

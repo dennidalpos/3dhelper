@@ -14,13 +14,14 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <DockPanel Margin="0,6" IsEnabled="{Binding IsAvailable}">
-                            <CheckBox DockPanel.Dock="Right" Content="Unifica" MinWidth="0" Margin="12,0,0,0" VerticalAlignment="Center" IsChecked="{Binding Include}" IsEnabled="{Binding CanExclude}"
+                            <TextBlock DockPanel.Dock="Right" Text="Resta" Style="{StaticResource Secondary}" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="{Binding Keep, Converter={StaticResource BoolToVisible}}" />
+                            <CheckBox DockPanel.Dock="Right" Content="Unifica" MinWidth="0" Visibility="{Binding CanExclude, Converter={StaticResource BoolToVisible}}" Margin="12,0,0,0" VerticalAlignment="Center" IsChecked="{Binding Include}"
                                       ToolTip="Senza spunta questa copia resta com'è" />
                             <RadioButton GroupName="Keep" IsChecked="{Binding Keep}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Title, StringFormat='Tieni la copia in {0}'}">
                                 <StackPanel Margin="4,0,0,0">
                                     <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Text="{Binding Folder}" Style="{StaticResource Secondary}" ToolTip="{Binding Folder}" />
-                                    <TextBlock Text="{Binding Note}" FontSize="12" Foreground="{StaticResource StateWarning}" Visibility="{Binding Note, Converter={StaticResource PresentToVisible}}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Note}" FontSize="12" Style="{StaticResource Warning}" Visibility="{Binding Note, Converter={StaticResource PresentToVisible}}" TextWrapping="Wrap" />
                                 </StackPanel>
                             </RadioButton>
                         </DockPanel>

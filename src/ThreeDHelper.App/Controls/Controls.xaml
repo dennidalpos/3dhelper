@@ -25,6 +25,38 @@
         <Setter Property="Opacity" Value="0.75" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
+    <!-- Il giallo fisso si legge solo sul fondo scuro delle anteprime: altrove serve quello del tema. -->
+    <Style x:Key="Warning" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+    </Style>
+    <!-- Sulla riga selezionata lo sfondo ha il colore di Windows: lì vale il colore normale del testo. -->
+    <Style x:Key="WarningInList" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <!-- Azioni senza ritorno: rosso in entrambi i temi. -->
+    <Style x:Key="DangerButton" TargetType="Button">
+        <Setter Property="Background" Value="#FFC42B1C" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="Padding" Value="12,6" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Area" Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Area" Property="Background" Value="#FFA32417" /></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Area" Property="Background" Value="#FF861D13" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style x:Key="Icon" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
         <Setter Property="FontSize" Value="14" />
@@ -158,7 +190,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="c:SearchBox">
                     <Grid>
-                        <TextBox Text="{Binding Text, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{TemplateBinding Placeholder}" />
+                        <TextBox x:Name="Input" Text="{Binding Text, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{TemplateBinding Placeholder}" />
                         <TextBlock Text="{TemplateBinding Placeholder}" Opacity="0.65" Margin="12,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"
                                    Visibility="{TemplateBinding Text, Converter={StaticResource AbsentToVisible}}" />
                     </Grid>

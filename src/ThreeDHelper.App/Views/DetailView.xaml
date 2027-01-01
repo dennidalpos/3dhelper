@@ -4,26 +4,31 @@
              xmlns:c="clr-namespace:ThreeDHelper.Ui.Controls"
              xmlns:v="clr-namespace:ThreeDHelper.Ui.Views"
              SizeChanged="OnSizeChanged">
-    <Grid>
+    <!-- Nelle finestre basse il pannello scorre invece di tagliare i comandi: l'altezza la decide OnSizeChanged. -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+    <Grid x:Name="Layout">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="1.4*" MinHeight="190" />
+            <RowDefinition Height="1.6*" MinHeight="190" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" MinHeight="130" />
+            <RowDefinition Height="*" MinHeight="170" />
         </Grid.RowDefinitions>
         <StackPanel Margin="4,0,4,8">
+            <DockPanel>
+            <CheckBox DockPanel.Dock="Right" Content="Preferito" IsChecked="{Binding Favorite}" IsEnabled="{Binding IsAvailable}" MinWidth="0" VerticalAlignment="Top" Margin="8,0,0,0" ToolTip="Si salva subito" />
             <TextBlock Style="{StaticResource Heading}" Text="{Binding Project.Name}" ToolTip="{Binding Project.Name}" MaxHeight="48" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
             <TextBlock Text="{Binding VariantsLabel}" Style="{StaticResource Secondary}" Margin="0,2,0,2" />
             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                 <TextBlock Text="{Binding CategoryLabel}" Style="{StaticResource Secondary}" ToolTip="{Binding Folder}" TextTrimming="CharacterEllipsis" />
                 <TextBlock Text="{Binding OriginLabel, StringFormat=' · {0}'}" Style="{StaticResource Secondary}" ToolTip="{Binding Folder}"
                            Visibility="{Binding Library.HasManyRoots, Converter={StaticResource BoolToVisible}}" />
             </StackPanel>
-            <TextBlock Text="La cartella non è disponibile: i dati sono quelli dell'ultima lettura e non si possono modificare." TextWrapping="Wrap" Foreground="{StaticResource StateWarning}" Margin="0,0,0,6"
+            <TextBlock Text="La cartella non è disponibile: i dati sono quelli dell'ultima lettura e non si possono modificare." TextWrapping="Wrap" Style="{StaticResource Warning}" Margin="0,0,0,6"
                        Visibility="{Binding IsAvailable, Converter={StaticResource AbsentToVisible}}" />
             <DockPanel Margin="0,0,0,6" Visibility="{Binding DuplicateText, Converter={StaticResource PresentToVisible}}">
                 <Button DockPanel.Dock="Right" Content="Unifica…" Command="{Binding UnifyCommand}" Margin="8,0,0,0" ToolTip="Scegli quale copia tenere: riceve i file mancanti e le altre vanno nel Cestino" />
-                <TextBlock Text="{Binding DuplicateText}" Foreground="{StaticResource StateWarning}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding DuplicateText}" />
+                <TextBlock Text="{Binding DuplicateText}" Style="{StaticResource Warning}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding DuplicateText}" />
             </DockPanel>
             <DockPanel Margin="0,0,0,6" Visibility="{Binding UnifiedText, Converter={StaticResource PresentToVisible}}">
                 <Button DockPanel.Dock="Right" Content="{Binding UndoLabel}" Command="{Binding UndoUnifyCommand}" Margin="8,0,0,0" ToolTip="{Binding UndoHint}" />
@@ -33,7 +38,6 @@
                 <Button Style="{DynamicResource AccentButtonStyle}" Content="Apri nello slicer" Command="{Binding OpenSlicerCommand}" Margin="0,0,8,0" />
                 <Button Content="Apri cartella" Command="{Binding OpenFolderCommand}" Margin="0,0,8,0" />
                 <Button Content="Elimina…" Command="{Binding DeleteCommand}" Margin="0,0,8,0" ToolTip="Sposta nel Cestino oppure elimina definitivamente dal disco" />
-                <CheckBox Content="Preferito" IsChecked="{Binding Favorite}" IsEnabled="{Binding IsAvailable}" MinWidth="0" VerticalAlignment="Center" ToolTip="Si salva subito" />
             </WrapPanel>
         </StackPanel>
         <Grid Grid.Row="1">
@@ -115,7 +119,7 @@
             <TabItem Header="Scheda">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Bottom" Margin="8,6,8,0">
-                        <Button DockPanel.Dock="Left" Content="Salva dati" Command="{Binding SaveCommand}" />
+                        <Button DockPanel.Dock="Left" Content="Salva dati" Command="{Binding SaveCommand}" ToolTip="Ctrl+S" ToolTipService.ShowOnDisabled="True" />
                         <TextBlock Text="Modifiche non salvate" Style="{StaticResource Secondary}" VerticalAlignment="Center" Margin="12,0,0,0" AutomationProperties.LiveSetting="Polite"
                                    Visibility="{Binding IsDirty, Converter={StaticResource BoolToVisible}}" />
                     </DockPanel>
@@ -156,12 +160,12 @@
                     <StackPanel Margin="4">
                         <TextBlock Text="L'anteprima si aggiorna subito. Il file originale non cambia mai." TextWrapping="Wrap" Opacity="0.8" />
                         <UniformGrid Columns="3">
-                            <c:Field Header="Rotazione X (gradi)" Margin="0,8,4,0"><TextBox Text="{Binding RotateX, UpdateSourceTrigger=PropertyChanged, Delay=250}" /></c:Field>
-                            <c:Field Header="Rotazione Y (gradi)" Margin="2,8,2,0"><TextBox Text="{Binding RotateY, UpdateSourceTrigger=PropertyChanged, Delay=250}" /></c:Field>
-                            <c:Field Header="Rotazione Z (gradi)" Margin="4,8,0,0"><TextBox Text="{Binding RotateZ, UpdateSourceTrigger=PropertyChanged, Delay=250}" /></c:Field>
+                            <c:Field Header="Rotazione X (gradi)" Margin="0,8,4,0"><c:NumberBox Value="{Binding RotateX, Delay=250}" /></c:Field>
+                            <c:Field Header="Rotazione Y (gradi)" Margin="2,8,2,0"><c:NumberBox Value="{Binding RotateY, Delay=250}" /></c:Field>
+                            <c:Field Header="Rotazione Z (gradi)" Margin="4,8,0,0"><c:NumberBox Value="{Binding RotateZ, Delay=250}" /></c:Field>
                         </UniformGrid>
                         <UniformGrid Columns="2">
-                            <c:Field Header="Scala %" Margin="0,8,4,0"><TextBox Text="{Binding ScalePercent, UpdateSourceTrigger=PropertyChanged, Delay=250}" /></c:Field>
+                            <c:Field Header="Scala %" Margin="0,8,4,0"><c:NumberBox Value="{Binding ScalePercent, Delay=250}" /></c:Field>
                             <c:Field Header="Unità" Margin="4,8,0,0"><ComboBox ItemsSource="{Binding Units}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Unit}" /></c:Field>
                         </UniformGrid>
                         <CheckBox Content="Appoggia sul piano (Z = 0)" IsChecked="{Binding DropToBed}" Margin="0,8,0,0" />
@@ -175,4 +179,5 @@
             </TabItem>
         </TabControl>
     </Grid>
+    </ScrollViewer>
 </UserControl>

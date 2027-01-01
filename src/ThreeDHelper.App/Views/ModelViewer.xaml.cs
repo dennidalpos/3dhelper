@@ -22,7 +22,8 @@ public partial class ModelViewer : UserControl
         new PropertyMetadata(Matrix4x4.Identity, (d, _) => ((ModelViewer)d).Frame(null)));
 
     private const float FieldOfView = MathF.PI / 4;
-    private const double CubeSize = 110, AxesSize = 110;
+    /// <summary>Lato di cubo e assi: più piccoli in un visore basso, assenti solo dove coprirebbero il modello.</summary>
+    private double MarkSize => ActualHeight >= 200 ? 110 : ActualHeight >= 110 ? 72 : 0;
     private static readonly Vector3 Isometric = new(-1, 1, -0.8f);
 
     private readonly TextBlock[] _axisNames;
@@ -164,16 +165,15 @@ public partial class ModelViewer : UserControl
                 var projection = Matrix4x4.CreatePerspectiveFieldOfView(FieldOfView, (float)scene.Width / scene.Height, near, Math.Max(near * 2, away + radius * 1.5f));
                 scene.DrawMesh(_model, new Constants { World = Matrix, ViewProjection = Matrix4x4.CreateLookAt(eye, _target, Vector3.UnitZ) * projection, Eye = new(eye, 1) });
             }
-            // In poco spazio assi e cubo coprirebbero il modello.
-            var corners = ActualHeight >= 200;
-            if (corners)
+            var size = MarkSize;
+            if (size > 0)
             {
                 var scale = scene.Width / (float)ActualWidth;
                 var constants = new Constants { World = Matrix4x4.Identity, ViewProjection = Corner(), Eye = new(-direction, 0) };
-                scene.DrawOverlay(false, 0, scene.Height - (float)AxesSize * scale, (float)AxesSize * scale, constants);
-                scene.DrawOverlay(true, scene.Width - (float)CubeSize * scale, scene.Height - (float)CubeSize * scale, (float)CubeSize * scale, constants);
+                scene.DrawOverlay(false, 0, scene.Height - (float)size * scale, (float)size * scale, constants);
+                scene.DrawOverlay(true, scene.Width - (float)size * scale, scene.Height - (float)size * scale, (float)size * scale, constants);
             }
-            PlaceNames(corners);
+            PlaceNames(size);
             scene.End();
             var area = new Int32Rect(0, 0, scene.Width, scene.Height);
             if (_surface is not null) _surface.AddDirtyRect(area);
@@ -186,16 +186,16 @@ public partial class ModelViewer : UserControl
 
     private Matrix4x4 Corner() => Matrix4x4.CreateLookAt(-Direction * 5, Vector3.Zero, Vector3.UnitZ) * Matrix4x4.CreateOrthographic(2, 2, 0.1f, 10);
 
-    private void PlaceNames(bool visible)
+    private void PlaceNames(double size)
     {
         var view = Corner();
         for (var i = 0; i < 3; i++)
         {
             var name = _axisNames[i];
-            name.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            name.Visibility = size > 0 ? Visibility.Visible : Visibility.Collapsed;
             var p = Vector3.Transform((i == 0 ? Vector3.UnitX : i == 1 ? Vector3.UnitY : Vector3.UnitZ) * 0.84f, view);
-            Canvas.SetLeft(name, (p.X + 1) / 2 * AxesSize - 4);
-            Canvas.SetTop(name, ActualHeight - AxesSize + (1 - p.Y) / 2 * AxesSize - 8);
+            Canvas.SetLeft(name, (p.X + 1) / 2 * size - 4);
+            Canvas.SetTop(name, ActualHeight - size + (1 - p.Y) / 2 * size - 8);
         }
     }
 
@@ -249,9 +249,10 @@ public partial class ModelViewer : UserControl
     /// <summary>Se il punto cade su una faccia del cubo, guarda il modello da quella parte.</summary>
     private bool ClickCube(System.Windows.Point p)
     {
-        var (x, y) = (p.X - (ActualWidth - CubeSize), p.Y - (ActualHeight - CubeSize));
-        if (ActualHeight < 200 || x < 0 || y < 0 || !Matrix4x4.Invert(Corner(), out var back)) return false;
-        var start = Vector3.Transform(new Vector3((float)(x / CubeSize * 2 - 1), (float)(1 - y / CubeSize * 2), 0), back);
+        var size = MarkSize;
+        var (x, y) = (p.X - (ActualWidth - size), p.Y - (ActualHeight - size));
+        if (size == 0 || x < 0 || y < 0 || !Matrix4x4.Invert(Corner(), out var back)) return false;
+        var start = Vector3.Transform(new Vector3((float)(x / size * 2 - 1), (float)(1 - y / size * 2), 0), back);
         if (OrientationMarks.Hit(start, Direction) is not { } normal) return false;
         Frame(normal.Z == 0 ? -normal : new Vector3(0, 0.001f, -normal.Z));
         return true;

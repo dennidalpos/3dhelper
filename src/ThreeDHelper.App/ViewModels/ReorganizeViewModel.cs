@@ -18,15 +18,31 @@ public sealed partial class PlanRow(PlannedProject plan) : ObservableObject
     [ObservableProperty] public partial bool IsSelected { get; set; } = true;
 }
 
-public sealed partial class ReorganizeViewModel(LibraryViewModel library, Reorganizer reorganizer, StatusViewModel status) : ObservableObject
+public sealed partial class ReorganizeViewModel : ObservableObject
 {
+    private readonly LibraryViewModel library;
+    private readonly Reorganizer reorganizer;
+    private readonly StatusViewModel status;
+
+    public ReorganizeViewModel(LibraryViewModel library, Reorganizer reorganizer, StatusViewModel status)
+    {
+        (this.library, this.reorganizer, this.status) = (library, reorganizer, status);
+        // La casella mostra sempre la cartella su cui si lavora, anche all'avvio o quando quella scelta viene tolta.
+        library.Roots.CollectionChanged += (_, _) => SelectedRoot = EffectiveRoot;
+    }
+
     public LibraryViewModel Library => library;
-    /// <summary>Cartella da riordinare; nulla significa la prima della libreria. Il riordino non attraversa mai le cartelle.</summary>
+    /// <summary>Cartella da riordinare: all'inizio la prima della libreria. Il riordino non attraversa mai le cartelle.</summary>
     [ObservableProperty] public partial string? SelectedRoot { get; set; }
     public string? EffectiveRoot => SelectedRoot is { } root && library.Roots.Contains(root) ? root : library.Root;
 
     partial void OnSelectedRootChanged(string? value)
     {
+        if (value is null && library.Root is { } first)
+        {
+            SelectedRoot = first; // la casella azzera la scelta quando la voce sparisce dall'elenco
+            return;
+        }
         SetRows([]);
         EmptyTitle = "Metti in ordine la libreria";
         Hint = "Calcola le proposte: finché non confermi, nessun file viene toccato.";
@@ -56,7 +72,7 @@ public sealed partial class ReorganizeViewModel(LibraryViewModel library, Reorga
     {
         if (EffectiveRoot is not { } root)
         {
-            status.Message = "Aggiungi prima una cartella alla libreria.";
+            status.ShowProblem("Aggiungi prima una cartella alla libreria.");
             return;
         }
         // Si parte sempre da una lettura nuova: l'indice potrebbe non essere aggiornato.
@@ -107,13 +123,16 @@ public sealed partial class ReorganizeViewModel(LibraryViewModel library, Reorga
         if (plan.Count == 0 || EffectiveRoot is not { } root) return;
         var where = library.HasManyRoots ? $" in «{Labels.RootLabel(root)}»" : "";
         if (MessageDialog.Ask("Riordina", $"Riordinare {Labels.Projects(plan.Count)} ({plan.Sum(p => p.Moves.Count)} file){where}?\nPotrai annullare l'operazione.", "Riordina") != true || !await library.ConfirmLeaveAsync()) return;
+        using var stop = status.AllowStop(plan.Count);
         await ChangeFilesAsync("Riordino in corso…", () =>
         {
-            var progress = new Progress<int>(n => { if (status.IsBusy) status.Message = $"Riordino: {n} di {plan.Count}"; });
+            var progress = new Progress<int>(n => { if (status is { IsBusy: true, IsStopping: false }) status.Message = $"Riordino: {n} di {plan.Count}"; });
             return Task.Run(() =>
             {
-                var result = reorganizer.Apply(root, plan, progress);
-                return ($"Riordino completato: {Labels.Projects(result.Completed)}.", result.Failures);
+                var result = reorganizer.Apply(root, plan, progress, stop.Token);
+                var stopped = result.Completed + result.Failures.Count < plan.Count && stop.Token.IsCancellationRequested;
+                return (stopped ? $"Riordino interrotto: {result.Completed} di {Labels.Projects(plan.Count)}.{(result.Completed > 0 ? " Con «Annulla ultimo riordino…» tornano com'erano." : "")}"
+                    : $"Riordino completato: {Labels.Projects(result.Completed)}.", result.Failures);
             });
         });
     }

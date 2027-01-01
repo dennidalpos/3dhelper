@@ -41,7 +41,7 @@ public sealed partial class OnlineViewModel(LibraryViewModel library, StatusView
     public bool IsSignedIn => Session == SiteSession.SignedIn;
     public bool IsSignedOut => Session == SiteSession.SignedOut;
 
-    /// <summary>Il badge mostra solo un puntino: lo stato a parole serve agli screen reader.</summary>
+    /// <summary>Lo stato a parole accanto al puntino: il colore da solo non basta a distinguerlo.</summary>
     public string SessionName => Session switch
     {
         SiteSession.SignedIn => "Thingiverse: connesso",

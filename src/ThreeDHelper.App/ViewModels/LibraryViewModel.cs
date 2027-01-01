@@ -47,9 +47,37 @@ public sealed partial class ProjectCard(Project project, bool isAvailable = true
     public int ThumbnailWidth { get; set; }
     [ObservableProperty] public partial ImageSource? Thumbnail { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(PreviewMessage))] public partial string? Problem { get; set; }
+    /// <summary>Titolo leggibile, lo stesso dell'albero e del pannello.</summary>
+    public string Title => Project.Name;
+    /// <summary>Dati completi più il nome sul disco, che può essere diverso dal titolo.</summary>
+    public string Tip => $"{FullName}\nCartella: {FileName}";
+    public DateTime Modified { get; } = project.Files.Count == 0 ? default : project.Files.Max(f => f.ModifiedUtc);
     public string? PreviewMessage => Problem is not null ? "Anteprima non disponibile" : ModelCount == 0 ? "Nessun modello" : null;
 
     public static string Sign(Project project, bool isAvailable = true) => JsonSerializer.Serialize(project) + (isAvailable ? "" : "!");
+}
+
+/// <summary>Ordine dei progetti nella libreria; il nome decide a parità di valore.</summary>
+public sealed record SortChoice(string Key, string Label, Func<ProjectCard, ProjectCard, int> Order) : System.Collections.IComparer
+{
+    private static int ByName(ProjectCard a, ProjectCard b) => string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase);
+    private static int ByText(string a, string b) => (a.Length == 0).CompareTo(b.Length == 0) is var empty and not 0 ? empty : string.Compare(a, b, StringComparison.CurrentCultureIgnoreCase); // i vuoti in fondo
+
+    public static IReadOnlyList<SortChoice> All { get; } =
+    [
+        new("name", "Per nome", ByName),
+        new("author", "Per autore", (a, b) => ByText(a.Project.Metadata.Author?.Trim() ?? "", b.Project.Metadata.Author?.Trim() ?? "")),
+        new("category", "Per categoria", (a, b) => ByText(a.Project.Category.Length == 0 ? "" : a.CategoryTitle, b.Project.Category.Length == 0 ? "" : b.CategoryTitle)),
+        new("date", "Per data dei file", (a, b) => b.Modified.CompareTo(a.Modified)),
+    ];
+
+    public int Compare(object? x, object? y)
+    {
+        var (a, b) = ((ProjectCard)x!, (ProjectCard)y!);
+        if (Order(a, b) is var order and not 0) return order;
+        if (ByName(a, b) is var name and not 0) return name;
+        return string.Compare(a.Project.Root + a.Project.RelativePath, b.Project.Root + b.Project.RelativePath, StringComparison.OrdinalIgnoreCase);
+    }
 }
 
 public enum NodeKind { All, Favorites, Section, Category, Project }
@@ -62,6 +90,8 @@ public sealed partial class TreeNode(NodeKind kind, string label, string path) :
     /// <summary>Cartella della libreria, solo per i nodi progetto: le categorie sono unificate.</summary>
     public string Root { get; init; } = "";
     public int Count { get; set; }
+    /// <summary>Solo per i nodi progetto: la categoria mostrata nella griglia quando lo si sceglie.</summary>
+    public string Category { get; init; } = "";
     public string Text => Kind == NodeKind.Project ? Label : $"{Label} ({Count})";
     public string Tip => Kind == NodeKind.Project ? System.IO.Path.Combine(Root, Path) : Text;
     public FontWeight Weight => Kind is NodeKind.Project or NodeKind.Category ? FontWeights.Normal : FontWeights.SemiBold;
@@ -143,6 +173,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         _unifyLog = new UnifyLog(paths);
         View = CollectionViewSource.GetDefaultView(Cards);
         View.Filter = o => Matches((ProjectCard)o);
+        ((ListCollectionView)View).CustomSort = Sort;
         Roots.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Root));
@@ -155,6 +186,20 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     public ObservableCollection<ProjectCard> Cards { get; } = [];
     public ICollectionView View { get; }
     public ObservableCollection<TreeNode> Tree { get; } = [];
+    public IReadOnlyList<SortChoice> SortChoices => SortChoice.All;
+    public SortChoice Sort
+    {
+        get => SortChoice.All.FirstOrDefault(s => s.Key == _settings.Current.SortBy) ?? SortChoice.All[0];
+        set
+        {
+            if (value is null || value == Sort) return;
+            _settings.Update(s => s with { SortBy = value.Key });
+            OnPropertyChanged();
+            var open = SelectedCard;
+            ((ListCollectionView)View).CustomSort = value;
+            if (SelectedCard is null && open is not null) Select(open);
+        }
+    }
     public ObservableCollection<ImportProposal> Pending { get; } = [];
     public ObservableCollection<string> WatchedFolders { get; } = [];
     /// <summary>Cartelle della libreria, indipendenti. La prima è la destinazione predefinita delle importazioni.</summary>
@@ -293,17 +338,17 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     {
         if (Roots.Any(r => r.TrimEnd('\\').Equals(folder.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)))
         {
-            _status.Message = "Questa cartella fa già parte della libreria.";
+            _status.ShowProblem("Questa cartella fa già parte della libreria.");
             return;
         }
         if (Roots.Any(r => ProjectImporter.IsInside(folder, r)))
         {
-            _status.Message = "Questa cartella è già dentro una cartella della libreria.";
+            _status.ShowProblem("Questa cartella è già dentro una cartella della libreria.");
             return;
         }
         if (Roots.Any(r => ProjectImporter.IsInside(r, folder)))
         {
-            _status.Message = "Questa cartella contiene già una cartella della libreria: aggiungile separatamente.";
+            _status.ShowProblem("Questa cartella contiene già una cartella della libreria: aggiungile separatamente.");
             return;
         }
         ScanResult? scan = null;
@@ -533,7 +578,8 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
                 if (_fileGate.CurrentCount > 0) WatchAvailable();
                 _isScanned = true;
                 Show(MergedCards());
-                if (announce) _status.Message = unreadable == 0 ? "Libreria aggiornata." : $"Libreria aggiornata. {Labels.Count(unreadable, "cartella non leggibile", "cartelle non leggibili")}.";
+                if (announce && unreadable == 0) _status.Message = "Libreria aggiornata.";
+                else if (announce) _status.ShowProblem($"Libreria aggiornata. {Labels.Count(unreadable, "cartella non leggibile", "cartelle non leggibili")}.");
                 if (missing.Count > 0 && !probing) _status.ShowProblem($"Cartelle non disponibili: {string.Join(", ", missing)}.");
             }
             finally
@@ -696,7 +742,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         await FindNewAsync();
         while (_finding) await Task.Delay(100);
         var item = Pending.FirstOrDefault(p => p.Source.Equals(file, StringComparison.OrdinalIgnoreCase));
-        if (item is null) _status.Message = Root is null ? "Aggiungi prima una cartella alla libreria: il download resta in attesa." : $"{Path.GetFileName(file)}: nessun modello 3D riconosciuto.";
+        if (item is null) _status.ShowProblem(Root is null ? "Aggiungi prima una cartella alla libreria: il download resta in attesa." : $"{Path.GetFileName(file)}: nessun modello 3D riconosciuto.");
         else await ReviewAsync([item], recycle: true);
     }
 
@@ -723,10 +769,12 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         var done = new List<string>();
         var failures = new List<string>();
         StopPreviews();
+        using var stop = _status.AllowStop(items.Count);
         await RunExclusiveAsync(() => _status.RunAsync("Importazione…", async () =>
         {
             foreach (var item in items)
             {
+                if (stop.Token.IsCancellationRequested) break; // mai a metà di un progetto
                 _status.Message = $"Importazione di {item.Name}…";
                 try
                 {
@@ -742,7 +790,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         await RefreshAsync();
         ShowUndo();
         var summary = done.Count switch { 0 => "", 1 => $"Importato: {done[0]}. ", _ => $"Importati {Labels.Projects(done.Count)}. " };
-        _status.Message = failures.Count == 0 ? summary.Trim() : $"{summary}Non riusciti: {failures.Count}.";
+        if (items.Count - done.Count - failures.Count is > 0 and var left) summary = $"Importazione interrotta. {summary}{(left == 1 ? "Un elemento non è stato importato" : $"{left} elementi non sono stati importati")}: i file sono rimasti dov'erano. ";
+        if (failures.Count == 0) _status.Message = summary.Trim();
+        else _status.ShowProblem($"{summary}Non riusciti: {failures.Count}.");
         if (failures.Count > 0) MessageDialog.ShowProblems("Elementi non importati", failures);
     }
 
@@ -1075,13 +1125,14 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             // L'autore distingue i progetti con lo stesso nome; la cartella distingue i file sciolti di ogni radice.
             var label = repeated.Contains(p.Name) && p.Metadata.Author is { Length: > 0 } author ? $"{p.Name} · {author}" : p.Name;
             if (many && p.IsLoose) label += $" · {Labels.RootLabel(p.Root)}";
-            parent.Children.Add(new TreeNode(NodeKind.Project, label, p.RelativePath) { Root = p.Root, IsAvailable = card.IsAvailable });
+            parent.Children.Add(new TreeNode(NodeKind.Project, label, p.RelativePath) { Root = p.Root, IsAvailable = card.IsAvailable, Category = card.Category });
         }
         if (_node is not null)
         {
             var selected = Find(Tree);
             // Categoria tolta, rinominata o svuotata: il vecchio filtro mostrerebbe una libreria vuota.
             if (selected is null) (_node, selected) = (null, Tree[0]);
+            else _node = selected; // un progetto può aver cambiato categoria
             selected.IsSelected = true;
         }
 
@@ -1122,8 +1173,11 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         RenameCategoryCommand.NotifyCanExecuteChanged();
         RemoveCategoryCommand.NotifyCanExecuteChanged();
         if (same) return;
+        var card = node.Kind == NodeKind.Project ? FindCard(node.Root, node.Path) : null;
+        // Il progetto scelto si deve vedere: ricerca e cartella che lo nascondono non valgono più.
+        if (card is not null && !Matches(card)) (SearchText, RootFilter) = ("", "");
         ApplyFilter();
-        if (node.Kind == NodeKind.Project) SelectedCard = FindCard(node.Root, node.Path);
+        if (card is not null) SelectedCard = card;
     }
 
     [RelayCommand]
@@ -1203,11 +1257,15 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         {
             NodeKind.Favorites => p.Metadata.Favorite,
             NodeKind.Section => CategoryCatalog.Contains(p.Category) == (_node.Label == SiteSection),
-            NodeKind.Category => _node.Path.Length == 0 ? card.Category.Length == 0 : CategoryFolders.IsIn(card.Category, NameNormalizer.SnakePath(_node.Path)),
-            NodeKind.Project => p.Root.Equals(_node.Root, StringComparison.OrdinalIgnoreCase) && p.RelativePath.Equals(_node.Path, StringComparison.OrdinalIgnoreCase),
+            NodeKind.Category => InCategory(_node.Path),
+            // Un progetto nell'albero mostra la sua categoria, non solo sé stesso.
+            NodeKind.Project => InCategory(_node.Category),
             _ => true,
         };
         if (!inNode) return false;
+
+        bool InCategory(string path) => path.Length == 0 ? card.Category.Length == 0 : CategoryFolders.IsIn(card.Category, NameNormalizer.SnakePath(path));
+
         foreach (var word in SearchText.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
             bool Has(string? text) => text?.Contains(word, StringComparison.CurrentCultureIgnoreCase) == true;
@@ -1242,7 +1300,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ClearFilters()
     {
-        SearchText = "";
+        (SearchText, RootFilter) = ("", "");
         if (Tree.Count > 0) Tree[0].IsSelected = true;
     }
 
@@ -1374,7 +1432,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     {
         if (ImportRoot is not { } root)
         {
-            _status.Message = HasRoot ? "Le cartelle della libreria non sono disponibili: ricollegale per importare." : "Aggiungi prima una cartella alla libreria.";
+            _status.ShowProblem(HasRoot ? "Le cartelle della libreria non sono disponibili: ricollegale per importare." : "Aggiungi prima una cartella alla libreria.");
             return;
         }
         var (projects, used) = (ProjectsIn(root), UsedCategories);
@@ -1391,7 +1449,8 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
                 return null;
             }
         }).OfType<ImportProposal>().ToList());
-        if (problems.Count > 0) _status.Message = problems[0];
+        if (problems.Count > 0) _status.ShowProblem(problems.Count == 1 ? problems[0] : $"{problems.Count} elementi non si possono importare.");
+        if (problems.Count > 1) MessageDialog.ShowProblems("Elementi non importati", problems);
         // I file scelti a mano restano dove sono, a meno che l'utente chieda altro.
         await ReviewAsync(items, recycle: false);
     }
@@ -1421,8 +1480,8 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         var dialog = new OpenFolderDialog { Title = "Scegli una cartella in cui cercare nuovi progetti" };
         if (dialog.ShowDialog() != true) return;
         var folder = dialog.FolderName;
-        if (Roots.Any(r => ProjectImporter.IsInside(folder, r))) _status.Message = "Questa cartella fa già parte della libreria.";
-        else if (WatchedFolders.Contains(folder, StringComparer.OrdinalIgnoreCase)) _status.Message = "Questa cartella è già nell'elenco.";
+        if (Roots.Any(r => ProjectImporter.IsInside(folder, r))) _status.ShowProblem("Questa cartella fa già parte della libreria.");
+        else if (WatchedFolders.Contains(folder, StringComparer.OrdinalIgnoreCase)) _status.ShowProblem("Questa cartella è già nell'elenco.");
         else
         {
             await _status.RunAsync("Lettura della cartella…", () => Task.Run(() => _inbox.Begin(folder)));

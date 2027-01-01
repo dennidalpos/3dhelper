@@ -1,5 +1,6 @@
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace ThreeDHelper.Ui.ViewModels;
 
@@ -13,6 +14,36 @@ public sealed partial class StatusViewModel : ObservableObject
 
     /// <summary>Avanzamento delle anteprime, separato da <see cref="Message"/> per non coprire esiti ed errori.</summary>
     [ObservableProperty] public partial string PreviewProgress { get; set; } = "";
+
+    private CancellationTokenSource? _stop;
+    /// <summary>L'operazione in corso si può fermare tra un progetto e l'altro.</summary>
+    [ObservableProperty] public partial bool CanStop { get; private set; }
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(StopCommand))] public partial bool IsStopping { get; private set; }
+
+    /// <summary>Offre Interrompi finché il risultato non viene rilasciato. Con un solo elemento non c'è nulla da interrompere.</summary>
+    public StopScope AllowStop(int count)
+    {
+        _stop = new CancellationTokenSource();
+        (CanStop, IsStopping) = (count > 1, false);
+        return new StopScope(this, _stop.Token);
+    }
+
+    public sealed class StopScope(StatusViewModel status, CancellationToken token) : IDisposable
+    {
+        public CancellationToken Token => token;
+        public void Dispose() => (status._stop, status.CanStop, status.IsStopping) = (null, false, false);
+    }
+
+    private bool CanRequestStop => !IsStopping;
+
+    [RelayCommand(CanExecute = nameof(CanRequestStop))]
+    private void Stop()
+    {
+        if (_stop is null) return;
+        IsStopping = true;
+        _stop.Cancel();
+        Message = "Mi fermo dopo il progetto in corso…";
+    }
 
     partial void OnMessageChanged(string value) => IsProblem = false;
 

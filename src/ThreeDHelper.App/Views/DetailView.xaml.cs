@@ -10,6 +10,8 @@ namespace ThreeDHelper.Ui.Views;
 public partial class DetailView : UserControl
 {
     private const double CompactHeight = 620;
+    /// <summary>Sotto questa altezza visore e modulo non starebbero insieme: il pannello scorre.</summary>
+    private const double MinLayoutHeight = 600;
 
     public static readonly DependencyProperty IsCompactProperty = DependencyProperty.Register(nameof(IsCompact), typeof(bool), typeof(DetailView));
 
@@ -22,7 +24,12 @@ public partial class DetailView : UserControl
         private set => SetValue(IsCompactProperty, value);
     }
 
-    private void OnSizeChanged(object sender, SizeChangedEventArgs e) => IsCompact = e.NewSize.Height < CompactHeight;
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        IsCompact = e.NewSize.Height < CompactHeight;
+        Layout.Height = Math.Max(MinLayoutHeight, e.NewSize.Height);
+        Layout.Margin = new Thickness(0, 0, Layout.Height > e.NewSize.Height ? 14 : 0, 0); // posto per la barra di scorrimento
+    }
 
     private void OnVariantSelected(object sender, SelectionChangedEventArgs e)
     {
