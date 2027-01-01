@@ -91,6 +91,7 @@ internal sealed class DialogHooks : IDisposable
         ImportDialog.ShowHook = null;
         CategoryDialog.ShowHook = null;
         FoldersDialog.ShowHook = null;
+        UnifyDialog.ShowHook = null;
     }
 }
 

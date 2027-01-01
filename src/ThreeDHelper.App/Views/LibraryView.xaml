@@ -82,7 +82,7 @@
                                                            Visibility="{Binding Project.Metadata.Favorite, Converter={StaticResource BoolToVisible}}" />
                                                 <StackPanel VerticalAlignment="Bottom" Margin="6">
                                                     <Border Style="{StaticResource Badge}" Visibility="{Binding IsAvailable, Converter={StaticResource AbsentToVisible}}"><TextBlock Text="Non disponibile" FontSize="11" Foreground="{StaticResource PreviewForeground}" TextTrimming="CharacterEllipsis" /></Border>
-                                                    <Border Style="{StaticResource Badge}" ToolTip="{Binding DuplicateLabel}" Visibility="{Binding DuplicateLabel, Converter={StaticResource PresentToVisible}}"><TextBlock Text="In più cartelle" FontSize="11" Foreground="{StaticResource PreviewForeground}" TextTrimming="CharacterEllipsis" /></Border>
+                                                    <Border Style="{StaticResource Badge}" ToolTip="{Binding DuplicateLabel}" Visibility="{Binding DuplicateLabel, Converter={StaticResource PresentToVisible}}"><TextBlock Text="{Binding DuplicateBadge}" FontSize="11" Foreground="{StaticResource PreviewForeground}" TextTrimming="CharacterEllipsis" /></Border>
                                                 </StackPanel>
                                             </Grid>
                                             <TextBlock Text="{Binding FileName}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="18" LineStackingStrategy="BlockLineHeight" Height="36" Margin="2,4,2,0" />

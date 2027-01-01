@@ -4,6 +4,9 @@ namespace ThreeDHelper.Infrastructure;
 
 public sealed record WindowPlace(double Left, double Top, double Width, double Height, bool Maximized);
 
+/// <summary>Rinomina di categoria da completare in una cartella che era scollegata.</summary>
+public sealed record PendingRename(string Root, string From, string To);
+
 public sealed record AppSettings
 {
     public const double DefaultCardSize = 160;
@@ -23,6 +26,7 @@ public sealed record AppSettings
     /// <summary>Ultimo stato letto sul sito: il badge lo mostra prima che il browser parta.</summary>
     public bool SiteSignedIn { get; init; }
     public WindowPlace? Window { get; init; }
+    public IReadOnlyList<PendingRename> PendingRenames { get; init; } = [];
 
     /// <summary>Cartella singola delle versioni precedenti, letta solo per passare a <see cref="LibraryRoots"/>.</summary>
     public string? LibraryRoot { get; init; }

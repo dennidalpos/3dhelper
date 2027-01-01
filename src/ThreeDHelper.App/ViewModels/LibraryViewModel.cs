@@ -38,7 +38,8 @@ public sealed partial class ProjectCard(Project project, bool isAvailable = true
     public string Origin => Labels.RootLabel(Project.Root);
     public string FullName => $"{Project.Name}, {Author}, {Models}, {Code}, {CategoryTitle}{(IsAvailable ? "" : ", cartella non disponibile")}{(DuplicateLabel is { } label ? $", {label}" : "")}";
     /// <summary>Lo stesso progetto in altre cartelle della libreria.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(DuplicateLabel), nameof(FullName))] public partial IReadOnlyList<Project> Duplicates { get; set; } = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(DuplicateLabel), nameof(DuplicateBadge), nameof(FullName))] public partial IReadOnlyList<ProjectCopy> Duplicates { get; set; } = [];
+    public string DuplicateBadge => Duplicates.Count > 0 && !Duplicates[0].IsCertain ? "Forse in più cartelle" : "In più cartelle";
     public string? DuplicateLabel => Duplicates.Count == 0 ? null : Labels.Duplicate(Duplicates[0]);
     /// <summary>Categoria in snake_case, uguale anche per le cartelle non ancora riordinate.</summary>
     public string Category { get; } = NameNormalizer.SnakePath(project.Category);
@@ -119,6 +120,8 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private readonly Inbox _inbox;
     private readonly Reorganizer _reorganizer;
     private readonly string _browserDownloads;
+    private readonly UnifyLog _unifyLog;
+    private List<(string File, Unification Item)> _unifications = [];
     private readonly Dictionary<string, LibraryWatcher> _watchers = new(StringComparer.OrdinalIgnoreCase);
     private List<LibraryWatcher> _folderWatchers = [];
     // Schede, archivi e cartelle di categoria, per cartella della libreria.
@@ -136,6 +139,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     {
         (_settings, _index, _previews, _importer, _inbox, _reorganizer, _slicer, _status) = (settings, index, previews, importer, inbox, reorganizer, slicer, status);
         _browserDownloads = Path.Combine(paths.Root, "downloads");
+        _unifyLog = new UnifyLog(paths);
         View = CollectionViewSource.GetDefaultView(Cards);
         View.Filter = o => Matches((ProjectCard)o);
         Roots.CollectionChanged += (_, _) =>
@@ -161,6 +165,11 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private string? ImportRoot => AvailableRoots.FirstOrDefault();
     // Nelle prove sostituisce il Cestino vero.
     internal Action<string> Recycle { get; set; } = RecycleBin.Send;
+    internal Func<string, bool> HasRecycleBin { get; set; } = RecycleBin.IsAvailableFor;
+    internal Func<string, string?> FindRecycled { get; set; } = RecycleBin.Find;
+    internal Action<string, string> RestoreRecycled { get; set; } = RecycleBin.Restore;
+    /// <summary>Ogni quanto si controlla se una cartella scollegata è tornata.</summary>
+    internal TimeSpan ReturnCheck { get; set; } = TimeSpan.FromSeconds(5);
     public bool HasManyRoots => Roots.Count > 1;
     public IReadOnlyList<RootChoice> RootFilters => [new(""), .. Roots.Select(r => new RootChoice(r))];
     /// <summary>La finestra principale la collega al salto alla scheda Riordina con le proposte per una cartella appena aggiunta.</summary>
@@ -263,8 +272,10 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             });
             if (!exists) _unavailable.Add(root);
         }
+        _unifications = [.. await Task.Run(() => _unifyLog.Load())];
         Show(MergedCards());
         ResumeWatching();
+        if (_unavailable.Count > 0) _ = WaitForReturnAsync(_rootLifetime.Token);
         if (_unavailable.Count > 0) _status.ShowProblem($"Cartelle non disponibili: {string.Join(", ", _unavailable)}.");
         await RefreshAsync();
     }
@@ -381,7 +392,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         else if (dialog.RootToRemove is { } root) await RemoveRootAsync(root);
     }
 
-    private void SaveRoots() => _settings.Update(s => s with { LibraryRoots = [.. Roots] });
+    private void SaveRoots() => _settings.Update(s => s with { LibraryRoots = [.. Roots], PendingRenames = [.. s.PendingRenames.Where(r => Roots.Contains(r.Root, StringComparer.OrdinalIgnoreCase))] });
 
     /// <summary>Sospende la sorveglianza durante le operazioni dell'app sui file.</summary>
     private void PauseWatching()
@@ -407,9 +418,67 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private void MarkUnavailable(string root)
     {
         _unavailable.Add(root);
+        _ = WaitForReturnAsync(_rootLifetime.Token);
         if (_watchers.Remove(root, out var watcher)) watcher.Dispose();
         _archives.Remove(root);
         _cards[root] = [.. _cards.GetValueOrDefault(root, []).Select(c => c.IsAvailable ? new ProjectCard(c.Project, false) { Thumbnail = c.Thumbnail, ThumbnailWidth = c.ThumbnailWidth } : c)];
+    }
+
+    private bool _waitingReturn;
+
+    /// <summary>Finché manca una cartella controlla se è tornata e rilegge solo quella. Il controllo gira fuori dall'interfaccia: un percorso di rete può rispondere dopo molti secondi.</summary>
+    private async Task WaitForReturnAsync(CancellationToken ct)
+    {
+        if (_waitingReturn) return;
+        _waitingReturn = true;
+        try
+        {
+            while (_unavailable.Count > 0)
+            {
+                await Task.Delay(ReturnCheck, ct);
+                foreach (var root in _unavailable.ToList())
+                {
+                    if (!await Task.Run(() => Directory.Exists(root), ct) || !_unavailable.Contains(root) || _fileGate.CurrentCount == 0) continue;
+                    await ScanAsync(announce: false, onlyRoot: root, probing: true);
+                    if (!_unavailable.Contains(root) && !_status.IsBusy) _status.Message = $"Cartella di nuovo disponibile: {Labels.RootLabel(root)}.";
+                }
+            }
+        }
+        catch (OperationCanceledException) { }
+        finally { _waitingReturn = false; }
+    }
+
+    private bool _offering;
+    private readonly HashSet<PendingRename> _postponed = [];
+
+    /// <summary>Propone di completare le rinomine di categoria fatte mentre una cartella era scollegata.</summary>
+    private async Task OfferRenamesAsync()
+    {
+        if (_offering) return;
+        _offering = true;
+        try
+        {
+            foreach (var item in _settings.Current.PendingRenames.Where(r => AvailableRoots.Contains(r.Root, StringComparer.OrdinalIgnoreCase) && !_postponed.Contains(r)).ToList())
+            {
+                var answer = MessageDialog.Ask("Completare la rinomina",
+                    $"La cartella «{Labels.RootLabel(item.Root)}» era scollegata quando hai rinominato la categoria «{Labels.Category(item.From)}» in «{Labels.Category(item.To)}».\nRinominarla anche lì?",
+                    "Rinomina", "Lascia com'è");
+                if (answer is null || (answer == true && !await ConfirmLeaveAsync()))
+                {
+                    _postponed.Add(item); // si richiede al prossimo avvio
+                    continue;
+                }
+                _settings.Update(s => s with { PendingRenames = [.. s.PendingRenames.Where(r => r != item)] });
+                if (answer == false) continue;
+                StopPreviews();
+                await ChangeCategoriesAsync(() =>
+                {
+                    var projects = LibraryScanner.Scan(item.Root).Projects;
+                    return $"Categoria rinominata: {Labels.Category(CategoryFolders.Rename(item.Root, item.From, item.To, projects))}.";
+                });
+            }
+        }
+        finally { _offering = false; }
     }
 
     [RelayCommand]
@@ -419,7 +488,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     public Task RescanAsync() => ScanAsync(announce: false);
 
     /// <summary>La riscansione avviata dalla sorveglianza non annuncia nulla, così non copre l'esito di altre operazioni.</summary>
-    private async Task ScanAsync(bool announce, string? onlyRoot = null)
+    private async Task ScanAsync(bool announce, string? onlyRoot = null, bool probing = false)
     {
         if (Roots.Count == 0) return;
         var ct = _rootLifetime.Token;
@@ -464,7 +533,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
                 _isScanned = true;
                 Show(MergedCards());
                 if (announce) _status.Message = unreadable == 0 ? "Libreria aggiornata." : $"Libreria aggiornata. {Labels.Count(unreadable, "cartella non leggibile", "cartelle non leggibili")}.";
-                if (missing.Count > 0) _status.ShowProblem($"Cartelle non disponibili: {string.Join(", ", missing)}.");
+                if (missing.Count > 0 && !probing) _status.ShowProblem($"Cartelle non disponibili: {string.Join(", ", missing)}.");
             }
             finally
             {
@@ -474,6 +543,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         if (ct.IsCancellationRequested) return;
         await FindNewAsync();
         StartPreviews(ct);
+        await OfferRenamesAsync();
     }
 
     private sealed record Found(string Root, string Source, SourceInfo Info, ProjectMetadata? Extra = null, Project? InLibrary = null, bool IsTemporary = false);
@@ -787,41 +857,88 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         _status.Message = permanent ? $"Eliminato definitivamente: {name}." : $"Spostato nel Cestino: {name}.";
     }
 
-    /// <summary>Unifica due copie dello stesso progetto: aggiunge a <paramref name="keep"/> i file mancanti e sposta l'altra nel Cestino. La conferma è di chi chiama.</summary>
-    public async Task UnifyAsync(Project keep, Project other)
+    /// <summary>Unifica le copie dello stesso progetto: aggiunge a <paramref name="keep"/> i file mancanti e sposta le altre nel Cestino. La conferma è di chi chiama.</summary>
+    public async Task UnifyAsync(Project keep, IReadOnlyList<Project> others)
     {
+        if (others.Count == 0) return;
         StopPreviews();
-        var added = 0;
-        var done = false;
-        await RunExclusiveAsync(() => _status.RunAsync("Unificazione…", async () =>
+        var (added, merged) = (0, 0);
+        await RunExclusiveAsync(() => _status.RunAsync("Unificazione…", () => Task.Run(() =>
         {
-            added = await Task.Run(() =>
+            // Dalla segnalazione alla conferma i file possono essere cambiati: si riparte da una lettura nuova.
+            Project Fresh(Project p, out IReadOnlyList<Project> all) => (all = LibraryScanner.Scan(p.Root).Projects).FirstOrDefault(f => SamePlace(f, p) && !f.IsLoose)
+                ?? throw new IOException($"Il progetto non è più in {Path.Combine(p.Root, p.RelativePath)}: rileggi la libreria.");
+            if (others.FirstOrDefault(o => !HasRecycleBin(o.Root)) is { } unsafeCopy)
+                throw new IOException($"«{Labels.RootLabel(unsafeCopy.Root)}» è su un disco senza Cestino e la sua copia andrebbe persa: tieni quella, oppure eliminala a mano. Non è stato cambiato nulla.");
+            var owner = Fresh(keep, out _);
+            var folder = Path.Combine(owner.Root, owner.RelativePath);
+            var metadataFile = MetadataStore.PathFor(folder);
+            var metadata = MetadataStore.TryRead(folder) ?? owner.Metadata;
+            metadata = metadata with { Name = metadata.Name ?? owner.Name };
+            var log = _unifyLog.NewFile();
+            var record = new Unification { Root = owner.Root, RelativePath = owner.RelativePath, MetadataBefore = File.Exists(metadataFile) ? File.ReadAllText(metadataFile) : null };
+            foreach (var other in others)
             {
-                // Dalla segnalazione alla conferma i file possono essere cambiati: si riparte da una lettura nuova.
-                Project Fresh(Project p, out IReadOnlyList<Project> all) => (all = LibraryScanner.Scan(p.Root).Projects).FirstOrDefault(f => SamePlace(f, p) && !f.IsLoose)
-                    ?? throw new IOException($"Il progetto non è più in {Path.Combine(p.Root, p.RelativePath)}: rileggi la libreria.");
-                var owner = Fresh(keep, out _);
                 var extra = Fresh(other, out var around);
-                if (HasNested(extra, around)) throw new IOException($"«{extra.Name}» contiene altri progetti: spostali prima di unificare.");
                 var from = Path.Combine(extra.Root, extra.RelativePath);
+                if (ProjectImporter.IsInside(from, folder) || HasNested(extra, around)) throw new IOException($"«{extra.Name}» contiene altri progetti o è dentro la copia da tenere: spostalo prima di unificare.");
                 var result = _importer.MergeInto(owner, from);
-                var folder = Path.Combine(owner.Root, owner.RelativePath);
-                var metadata = MetadataStore.TryRead(folder) ?? owner.Metadata;
-                MetadataStore.Write(folder, metadata.FillFrom(extra.Metadata) with { Name = metadata.Name ?? owner.Name });
+                metadata = metadata.FillFrom(extra.Metadata);
+                MetadataStore.Write(folder, metadata);
+                // Il registro si scrive prima del Cestino: un'interruzione resta annullabile.
+                record = record with
+                {
+                    MetadataAfter = File.ReadAllText(metadataFile),
+                    Added = [.. record.Added, .. result.AddedFiles.Select(f => new FileInfo(Path.Combine(folder, f))).Select(f => new AddedFile(Path.GetRelativePath(folder, f.FullName), f.Length, f.LastWriteTimeUtc))],
+                    Recycled = [.. record.Recycled, from],
+                };
+                UnifyLog.Save(log, record);
                 Recycle(from);
-                return result.Added;
-            });
-            done = true;
-        }));
-        if (!done)
+                added += result.Added;
+                merged++;
+            }
+        })));
+        _unifications = [.. await Task.Run(() => _unifyLog.Load())];
+        if (merged < others.Count) // l'errore è già nella barra
         {
             await RescanAsync();
+            ShowUndo();
             return;
         }
-        var wasOpen = Detail is { } open && SamePlace(open.Project, other);
+        var wasOpen = Detail is { } open && others.Any(o => SamePlace(open.Project, o));
         await RefreshAsync();
         if (wasOpen) SelectedCard = FindCard(keep.Root, keep.RelativePath);
-        _status.Message = $"Progetto unificato in {Labels.RootLabel(keep.Root)}: {(added == 0 ? "non mancava nessun file" : Labels.Count(added, "file aggiunto", "file aggiunti"))}. L'altra copia è nel Cestino.";
+        ShowUndo();
+        _status.Message = $"Progetto unificato in {Labels.RootLabel(keep.Root)}: {(added == 0 ? "non mancava nessun file" : Labels.Count(added, "file aggiunto", "file aggiunti"))}. {(merged == 1 ? "L'altra copia è" : $"Le altre {merged} copie sono")} nel Cestino.";
+    }
+
+    private (string File, Unification Item)? LastUnification(Project project) =>
+        _unifications.Where(u => u.Item.Root.Equals(project.Root, StringComparison.OrdinalIgnoreCase) && u.Item.RelativePath.Equals(project.RelativePath, StringComparison.OrdinalIgnoreCase))
+            .Select(u => ((string, Unification)?)u).FirstOrDefault();
+
+    private void ShowUndo()
+    {
+        if (Detail is { } open) open.Unified = LastUnification(open.Project)?.Item;
+    }
+
+    /// <summary>Annulla l'ultima unificazione di questo progetto: le copie tornano dal Cestino e i file aggiunti si tolgono.</summary>
+    public async Task UndoUnifyAsync(Project project)
+    {
+        if (LastUnification(project) is not { } last) return;
+        StopPreviews();
+        IReadOnlyList<string>? kept = null;
+        await RunExclusiveAsync(() => _status.RunAsync("Annullamento dell'unificazione…", async () => kept = await Task.Run(() => UnifyLog.Undo(last.File, last.Item, FindRecycled, RestoreRecycled, Recycle))));
+        _unifications = [.. await Task.Run(() => _unifyLog.Load())];
+        if (kept is null)
+        {
+            await RescanAsync();
+            ShowUndo();
+            return;
+        }
+        await RefreshAsync();
+        ShowUndo();
+        _status.Message = last.Item.Recycled.Count == 1 ? "Unificazione annullata: l'altra copia è tornata al suo posto." : $"Unificazione annullata: {last.Item.Recycled.Count} copie tornate al loro posto.";
+        if (kept.Count > 0) MessageDialog.ShowProblems("Elementi lasciati com'erano", kept);
     }
 
     private int _duplicateRun;
@@ -830,7 +947,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private async Task UpdateDuplicatesAsync()
     {
         var run = ++_duplicateRun;
-        Dictionary<string, IReadOnlyList<Project>> found = [];
+        Dictionary<string, IReadOnlyList<ProjectCopy>> found = [];
         if (HasManyRoots)
         {
             var projects = Projects;
@@ -853,7 +970,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     /// <summary>Riporta nel pannello aperto la copia segnalata sulla scheda.</summary>
     private void ShowDuplicate()
     {
-        if (Detail is { } open) open.Duplicate = FindCard(open.Project.Root, open.Project.RelativePath)?.Duplicates.FirstOrDefault();
+        if (Detail is { } open) open.Copies = FindCard(open.Project.Root, open.Project.RelativePath)?.Duplicates ?? [];
     }
 
     public bool IsAvailable(Project project) => !_unavailable.Contains(project.Root);
@@ -1009,17 +1126,26 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         if (!await ConfirmLeaveAsync()) return;
         StopPreviews();
         var roots = AvailableRoots;
+        var absent = _unavailable.Where(r => _folders.GetValueOrDefault(r, []).Concat(ProjectsIn(r).Select(p => p.Category)).Any(c => CategoryFolders.IsIn(NameNormalizer.SnakePath(c), NameNormalizer.SnakePath(node.Path)))).ToList();
+        List<PendingRename> waiting = [];
+        var clean = "";
         // La categoria è unificata: si rinomina in ogni cartella della libreria che la contiene.
         await ChangeCategoriesAsync(() =>
         {
-            var clean = "";
             foreach (var r in roots)
             {
                 var projects = LibraryScanner.Scan(r).Projects;
                 if (!Directory.Exists(Path.Combine(r, node.Path)) && !projects.Any(p => p.Metadata.Category is { } c && CategoryFolders.IsIn(c, node.Path))) continue;
                 clean = CategoryFolders.Rename(r, node.Path, name, projects);
             }
-            return clean.Length == 0 ? throw new IOException("La categoria è solo in una cartella non disponibile: ricollegala per rinominarla.") : $"Categoria rinominata: {Labels.Category(clean)}.";
+            waiting = [.. absent.Where(r => clean.Length > 0 && !clean.Equals(node.Path, StringComparison.Ordinal)).Select(r => new PendingRename(r, node.Path, clean))];
+            return clean.Length == 0 ? throw new IOException("La categoria è solo in una cartella non disponibile: ricollegala per rinominarla.") : $"Categoria rinominata: {Labels.Category(clean)}.{(waiting.Count == 0 ? "" : $" In {string.Join(", ", waiting.Select(w => $"«{Labels.RootLabel(w.Root)}»"))}, scollegata, verrà proposta al suo ritorno.")}";
+        }, () =>
+        {
+            // Una rinomina già in attesa verso questa categoria segue il nuovo nome.
+            if (waiting.Count > 0 || _settings.Current.PendingRenames.Count > 0)
+                _settings.Update(s => s with { PendingRenames = [.. s.PendingRenames.Select(r => clean.Length > 0 && CategoryFolders.IsIn(r.To, node.Path) ? r with { To = clean + r.To[node.Path.Length..] } : r)
+                    .Where(r => !waiting.Any(w => w.Root == r.Root && w.From == r.From)), .. waiting] });
         });
     }
 
@@ -1035,11 +1161,12 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         });
     }
 
-    private async Task ChangeCategoriesAsync(Func<string> change)
+    private async Task ChangeCategoriesAsync(Func<string> change, Action? done = null)
     {
         var message = "";
         await RunExclusiveAsync(() => _status.RunAsync("Modifica delle categorie…", async () => message = await Task.Run(change)));
         if (message.Length == 0) return; // l'errore è già nella barra
+        done?.Invoke();
         await RefreshAsync();
         _status.Message = message;
     }
@@ -1149,6 +1276,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         Detail?.Dispose();
         Detail = value is null ? null : new DetailViewModel(value.Project.Root, value.Project, file, this, _previews, _slicer, _status, value.IsAvailable);
         ShowDuplicate();
+        ShowUndo();
     }
 
     private void CloseDetail()

@@ -9,6 +9,7 @@ using ThreeDHelper.Core.Library;
 using ThreeDHelper.Infrastructure;
 using ThreeDHelper.Infrastructure.Library;
 using ThreeDHelper.Infrastructure.Previews;
+using ThreeDHelper.Infrastructure.Reorganize;
 using ThreeDHelper.Ui.Controls;
 
 namespace ThreeDHelper.Ui.ViewModels;
@@ -76,9 +77,12 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     public Project Project { get; }
     /// <summary>Falso se la cartella è scollegata: i dati si leggono ma niente si può modificare.</summary>
     public bool IsAvailable { get; }
-    /// <summary>Lo stesso progetto in un'altra cartella della libreria.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(DuplicateText)), NotifyCanExecuteChangedFor(nameof(UnifyCommand))] public partial Project? Duplicate { get; set; }
-    public string? DuplicateText => Duplicate is null ? null : $"Progetto {Labels.Duplicate(Duplicate)}";
+    /// <summary>Lo stesso progetto nelle altre cartelle della libreria.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(DuplicateText)), NotifyCanExecuteChangedFor(nameof(UnifyCommand))] public partial IReadOnlyList<ProjectCopy> Copies { get; set; } = [];
+    public string? DuplicateText => Copies.Count == 0 ? null : $"Progetto {Labels.Duplicate(Copies[0])}{(Copies.Count == 1 ? "" : $" e {Labels.Count(Copies.Count - 1, "altra copia", "altre copie")}")}";
+    /// <summary>L'ultima unificazione di questo progetto, se si può ancora annullare.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(UnifiedText)), NotifyCanExecuteChangedFor(nameof(UndoUnifyCommand))] public partial Unification? Unified { get; set; }
+    public string? UnifiedText => Unified is null ? null : $"Unificato il {Unified.When.ToLocalTime():d} con {Labels.Count(Unified.Recycled.Count, "altra copia", "altre copie")}";
     public string Folder => Path.Combine(_root, Project.RelativePath);
     /// <summary>Categoria salvata del progetto, in formato leggibile.</summary>
     public string CategoryLabel => Labels.Category(Project.Category);
@@ -409,20 +413,29 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         if (await _library.ConfirmLeaveAsync()) await _library.DeleteFileAsync(Project, file, permanent: answer == false);
     }
 
-    private bool CanUnify => IsAvailable && Duplicate is { } copy && _library.IsAvailable(copy);
+    private bool CanUnify => IsAvailable && Copies.Any(c => _library.IsAvailable(c.Project));
 
-    /// <summary>Chiede quale copia tenere: l'altra va nel Cestino dopo aver aggiunto i file mancanti.</summary>
+    /// <summary>Chiede quale copia tenere: le altre vanno nel Cestino dopo aver aggiunto i file mancanti.</summary>
     [RelayCommand(CanExecute = nameof(CanUnify))]
     private async Task UnifyAsync()
     {
-        if (Duplicate is not { } copy) return;
-        var (here, there) = (Labels.RootLabel(Project.Root), Labels.RootLabel(copy.Root));
-        if (here.Equals(there, StringComparison.OrdinalIgnoreCase)) (here, there) = (Project.Root, copy.Root);
-        var answer = MessageDialog.Ask("Unificare il progetto",
-            $"«{Project.Name}» è in due cartelle:\n{Folder} ({Project.Files.Count} file)\n{Path.Combine(copy.Root, copy.RelativePath)} ({copy.Files.Count} file)\n\nAlla copia che tieni si aggiungono solo i file mancanti. L'altra va nel Cestino. Quale vuoi tenere?",
-            $"Tieni in «{here}»", $"Tieni in «{there}»");
-        if (answer is null || !await _library.ConfirmLeaveAsync()) return;
-        await (answer == true ? _library.UnifyAsync(Project, copy) : _library.UnifyAsync(copy, Project));
+        var choices = new List<Views.UnifyChoice> { new(Project, true, true) { Keep = true } };
+        choices.AddRange(Copies.Select(c => new Views.UnifyChoice(c.Project, c.IsCertain, _library.IsAvailable(c.Project))));
+        var dialog = new Views.UnifyDialog(choices) { Owner = System.Windows.Application.Current.MainWindow };
+        if ((Views.UnifyDialog.ShowHook is { } hook ? hook(dialog) : dialog.ShowDialog()) != true || dialog.Keep is not { } keep || !await _library.ConfirmLeaveAsync()) return;
+        await _library.UnifyAsync(keep, dialog.Others);
+    }
+
+    private bool CanUndoUnify => IsAvailable && Unified is not null;
+
+    [RelayCommand(CanExecute = nameof(CanUndoUnify))]
+    private async Task UndoUnifyAsync()
+    {
+        if (Unified is not { } last) return;
+        if (MessageDialog.Ask("Annulla unificazione",
+            $"Queste copie tornano dal Cestino al loro posto:\n{string.Join("\n", last.Recycled)}\n\nDa «{Project.Name}» si tolgono i file aggiunti ({last.Added.Count}) e la scheda torna com'era.", "Annulla unificazione") != true
+            || !await _library.ConfirmLeaveAsync()) return;
+        await _library.UndoUnifyAsync(Project);
     }
 
     [RelayCommand]

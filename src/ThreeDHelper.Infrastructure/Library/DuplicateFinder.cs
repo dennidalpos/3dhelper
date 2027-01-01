@@ -2,41 +2,55 @@ using ThreeDHelper.Core.Library;
 
 namespace ThreeDHelper.Infrastructure.Library;
 
+/// <param name="IsCertain">Falso se i modelli di una copia sono solo una parte di quelli dell'altra e manca un'origine che lo confermi.</param>
+public sealed record ProjectCopy(Project Project, bool IsCertain = true);
+
 /// <summary>Riconosce lo stesso progetto presente in cartelle diverse della libreria. Segnala soltanto.</summary>
 public static class DuplicateFinder
 {
+    /// <summary>Un solo modello in comune può essere un pezzo generico: non basta per una copia incompleta.</summary>
+    private const int MinShared = 2;
+
     /// <summary>Identità di un progetto: cartella della libreria e percorso relativo.</summary>
     public static string Key(Project project) => project.Root + "\0" + project.RelativePath;
 
     /// <param name="hashOf">Hash già noto di un modello, nullo se non è ancora stato calcolato.</param>
-    /// <returns>Per ogni progetto doppio, le sue copie nelle altre cartelle.</returns>
-    public static Dictionary<string, IReadOnlyList<Project>> Find(IReadOnlyList<Project> projects, Func<Project, ProjectFile, string?> hashOf)
+    /// <returns>Per ogni progetto doppio, le sue copie nelle altre cartelle: prima quelle certe.</returns>
+    public static Dictionary<string, IReadOnlyList<ProjectCopy>> Find(IReadOnlyList<Project> projects, Func<Project, ProjectFile, string?> hashOf)
     {
         var items = projects.Where(p => !p.IsLoose && p.Files.Any(f => f.Kind is FileKind.Model or FileKind.Source))
-            .Select(p => (Project: p, Source: SourceOf(p), Print: Fingerprint(p, hashOf))).ToList();
-        var found = new Dictionary<string, List<Project>>(StringComparer.OrdinalIgnoreCase);
-        foreach (var group in items.Where(i => i.Source is not null).GroupBy(i => i.Source)) Link([.. group], (_, _) => true);
-        // L'hash decide solo quando manca l'origine: due origini diverse restano due progetti.
-        foreach (var group in items.Where(i => i.Print is not null).GroupBy(i => i.Print)) Link([.. group], (a, b) => a is null || b is null);
-        return found.ToDictionary(f => f.Key, f => (IReadOnlyList<Project>)f.Value, StringComparer.OrdinalIgnoreCase);
-
-        void Link(List<(Project Project, string? Source, string? Print)> group, Func<string?, string?, bool> match)
-        {
+            .Select(p => new Item(p, SourceOf(p), HashesOf(p, hashOf))).ToList();
+        var found = new Dictionary<string, List<ProjectCopy>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var group in items.Where(i => i.Source is not null).GroupBy(i => i.Source))
             foreach (var a in group)
-                foreach (var b in group)
+                foreach (var b in group) Link(a, b, true);
+        // I modelli decidono solo quando manca l'origine: due origini diverse restano due progetti.
+        var byHash = items.Where(i => i.Hashes is not null).SelectMany(i => i.Hashes!.Select(h => (Hash: h, Item: i))).ToLookup(x => x.Hash, x => x.Item);
+        foreach (var a in items.Where(i => i.Hashes is not null))
+            foreach (var b in byHash[a.Hashes!.First()].Where(b => (a.Source is null || b.Source is null) && a.Hashes!.IsSubsetOf(b.Hashes!)))
+                if (a.Hashes!.Count == b.Hashes!.Count) Link(a, b, true);
+                else if (a.Hashes.Count >= MinShared)
                 {
-                    if (a.Project.Root.Equals(b.Project.Root, StringComparison.OrdinalIgnoreCase) || !match(a.Source, b.Source)) continue;
-                    if (!found.TryGetValue(Key(a.Project), out var list)) found.Add(Key(a.Project), list = []);
-                    list.Add(b.Project);
+                    Link(a, b, false);
+                    Link(b, a, false);
                 }
+        return found.ToDictionary(f => f.Key, f => (IReadOnlyList<ProjectCopy>)[.. f.Value.OrderByDescending(c => c.IsCertain)], StringComparer.OrdinalIgnoreCase);
+
+        void Link(Item a, Item b, bool certain)
+        {
+            if (a.Project.Root.Equals(b.Project.Root, StringComparison.OrdinalIgnoreCase)) return;
+            if (!found.TryGetValue(Key(a.Project), out var list)) found.Add(Key(a.Project), list = []);
+            list.Add(new ProjectCopy(b.Project, certain));
         }
     }
+
+    private sealed record Item(Project Project, string? Source, SortedSet<string>? Hashes);
 
     private static string? SourceOf(Project project) =>
         project.Metadata.ThingCode ?? (project.Metadata.SourceUrl?.Trim().TrimEnd('/').ToLowerInvariant() is { Length: > 0 } url ? url : null);
 
     /// <summary>I modelli del progetto, in qualsiasi ordine e con qualsiasi nome. Nullo se un hash manca.</summary>
-    private static string? Fingerprint(Project project, Func<Project, ProjectFile, string?> hashOf)
+    private static SortedSet<string>? HashesOf(Project project, Func<Project, ProjectFile, string?> hashOf)
     {
         var hashes = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var model in project.Models)
@@ -44,6 +58,6 @@ public static class DuplicateFinder
             if (hashOf(project, model) is not { } hash) return null;
             hashes.Add(hash);
         }
-        return hashes.Count == 0 ? null : string.Join('|', hashes);
+        return hashes.Count == 0 ? null : hashes;
     }
 }

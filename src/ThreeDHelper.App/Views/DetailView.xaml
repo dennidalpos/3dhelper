@@ -21,9 +21,13 @@
             </StackPanel>
             <TextBlock Text="La cartella non è disponibile: i dati sono quelli dell'ultima lettura e non si possono modificare." TextWrapping="Wrap" Foreground="{StaticResource StateWarning}" Margin="0,0,0,6"
                        Visibility="{Binding IsAvailable, Converter={StaticResource AbsentToVisible}}" />
-            <DockPanel Margin="0,0,0,6" Visibility="{Binding Duplicate, Converter={StaticResource PresentToVisible}}">
-                <Button DockPanel.Dock="Right" Content="Unifica…" Command="{Binding UnifyCommand}" Margin="8,0,0,0" ToolTip="Scegli quale copia tenere: riceve i file mancanti e l'altra va nel Cestino" />
+            <DockPanel Margin="0,0,0,6" Visibility="{Binding DuplicateText, Converter={StaticResource PresentToVisible}}">
+                <Button DockPanel.Dock="Right" Content="Unifica…" Command="{Binding UnifyCommand}" Margin="8,0,0,0" ToolTip="Scegli quale copia tenere: riceve i file mancanti e le altre vanno nel Cestino" />
                 <TextBlock Text="{Binding DuplicateText}" Foreground="{StaticResource StateWarning}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding DuplicateText}" />
+            </DockPanel>
+            <DockPanel Margin="0,0,0,6" Visibility="{Binding UnifiedText, Converter={StaticResource PresentToVisible}}">
+                <Button DockPanel.Dock="Right" Content="Annulla unificazione…" Command="{Binding UndoUnifyCommand}" Margin="8,0,0,0" ToolTip="Riporta le altre copie dal Cestino e toglie i file aggiunti" />
+                <TextBlock Text="{Binding UnifiedText}" Style="{StaticResource Secondary}" VerticalAlignment="Center" ToolTip="{Binding UnifiedText}" />
             </DockPanel>
             <WrapPanel>
                 <Button Style="{DynamicResource AccentButtonStyle}" Content="Apri nello slicer" Command="{Binding OpenSlicerCommand}" Margin="0,0,8,0" />

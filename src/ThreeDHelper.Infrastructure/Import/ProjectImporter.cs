@@ -14,7 +14,11 @@ public sealed record ImportLimits(long MaxBytes = 8L << 30, int MaxFiles = 20_00
 
 /// <param name="Merged">Vero se i file sono stati aggiunti a un progetto già presente.</param>
 /// <param name="Added">File copiati; zero se erano già tutti presenti.</param>
-public sealed record ImportResult(string RelativePath, string Name, string Category, bool Merged = false, int Added = 0);
+public sealed record ImportResult(string RelativePath, string Name, string Category, bool Merged = false, int Added = 0)
+{
+    /// <summary>In un'aggiunta a un progetto esistente, i file copiati con percorso relativo al progetto.</summary>
+    public IReadOnlyList<string> AddedFiles { get; init; } = [];
+}
 
 /// <summary>Importa ZIP e cartelle passando da un'area temporanea: nella libreria arrivano solo progetti completi.</summary>
 public sealed class ProjectImporter(ImportLimits? limits = null)
@@ -285,6 +289,7 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
             var hash = Hash(Path.Combine(content, f.RelativePath));
             return !candidates.Any(c => Hash(c).AsSpan().SequenceEqual(hash));
         }).ToList();
+        var added = new List<string>();
         foreach (var move in ReorganizePlanner.MapFiles(owner with { RelativePath = "", Files = missing }, "new"))
         {
             var wanted = Path.Combine(target, Path.GetRelativePath("new", move.To));
@@ -292,8 +297,9 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
             for (var n = 2; File.Exists(to); n++) to = Path.Combine(Path.GetDirectoryName(wanted)!, $"{Path.GetFileNameWithoutExtension(wanted)}_{n}{Path.GetExtension(wanted)}");
             Directory.CreateDirectory(Path.GetDirectoryName(to)!);
             File.Move(Path.Combine(content, move.From), to);
+            added.Add(Path.GetRelativePath(target, to));
         }
-        return new ImportResult(owner.RelativePath, owner.Name, owner.Category, Merged: true, missing.Count);
+        return new ImportResult(owner.RelativePath, owner.Name, owner.Category, Merged: true, missing.Count) { AddedFiles = added };
 
         static byte[] Hash(string path)
         {

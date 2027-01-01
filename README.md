@@ -27,8 +27,8 @@
 ## Features
 
 - **Library:** category tree with your own categories and the Thingiverse ones, adjustable thumbnails, and search by name, author, Thingiverse code, notes or file. Each card shows the preview, file name, author, number of models, category and Thingiverse code.
-- **Folders:** the library holds one or more independent folders, shown together. The **Cartelle** button in the toolbar adds, removes, opens or reorders them, and the first one is the main folder; a filter shows one folder at a time, and with more than one folder each card says which one it comes from. Adding a folder reads it without touching it, then proposes to normalize it. Removing a folder never deletes files. Categories merge across folders; renaming one renames it in every folder that has it. Each folder keeps its own scan, watch and reorganization, and a disconnected folder doesn't block the others: its projects stay visible but dimmed and read-only until it's back.
-- **Duplicates:** a project found in two folders gets a badge. The match uses its source address or, when that is missing, the content of its models. **Unifica…** asks which copy to keep, adds only the missing files to it and moves the other copy to the Recycle Bin.
+- **Folders:** the library holds one or more independent folders, shown together. The **Cartelle** button in the toolbar adds, removes, opens or reorders them, and the first one is the main folder; a filter shows one folder at a time, and with more than one folder each card says which one it comes from. Adding a folder reads it without touching it, then proposes to normalize it. Removing a folder never deletes files. Categories merge across folders; renaming one renames it in every folder that has it. Each folder keeps its own scan, watch and reorganization, and a disconnected folder doesn't block the others: its projects stay visible but dimmed and read-only until it's back, and then the app reads it again on its own. If you renamed a category in the meantime, the app offers to rename it there too.
+- **Duplicates:** a project found in two folders gets a badge. The match uses its source address or, when that is missing, the content of its models. Without a source address, an incomplete copy is marked as a possible duplicate. **Unifica…** lists all the copies, asks which one to keep, adds only the missing files to it and moves the others to the Recycle Bin. **Annulla unificazione…** brings them back.
 - **Project details:** the category and the origin folder are shown above the buttons. The **Scheda** tab holds only title, category, author, code, license and notes. If you leave a project with unsaved edits, the app asks whether to save them. **Preferito** (favorite) is saved as soon as you click it.
 - **Delete:** **Elimina…** moves a project to the Recycle Bin, or deletes it permanently after a second, explicit confirmation. The bin icon under the viewer, the Delete key and **Foto e file → Elimina file…** do the same for a single file; the project keeps its other files. Loose files and **Varie** folders delete only their own files, never the projects next to them.
 - **3D viewer:** right-drag rotates, middle-drag or Shift+right-drag pans, the wheel zooms, and a click on the cube changes the view. Arrow keys, + and − and Home work too.
@@ -76,7 +76,7 @@ dotnet test 3dhelper.slnx
 dotnet run --project src/ThreeDHelper.App
 ```
 
-With Inno Setup 7 installed, `./build/build-installer.ps1` creates the setup in `artifacts\installer`, named with the version and an incrementing build number (`3dhelper-0.5.0-build.N-setup.exe`); each run keeps only the latest setup and removes the older ones. The version is set in `Directory.Build.props`.
+With Inno Setup 7 installed, `./build/build-installer.ps1` creates the setup in `artifacts\installer`, named with the version and an incrementing build number (`3dhelper-0.6.0-build.N-setup.exe`); each run keeps only the latest setup and removes the older ones. The version is set in `Directory.Build.props`.
 
 | Path | Content |
 |---|---|
@@ -99,10 +99,8 @@ View-model tests cover status messages, unsaved edits, favorites, filters, new-f
 - An import can't be undone from **Riordina**: delete the project and, if needed, restore the ZIP from the Recycle Bin.
 - Undoing a reorganization only finds files that are still in the library.
 - The proposed category can be wrong: correct it in the project's **Scheda** tab, then use **Riordina**.
-- Duplicates without a source address are recognized only when all their models are identical, and after the previews have been created.
-- A reconnected folder is read again when you press the refresh button or restart the app.
-- Renaming a category skips disconnected folders: repeat it once they are back.
-- **Unifica…** can't be undone from **Riordina**: restore the other copy from the Recycle Bin. With three or more copies, it handles one pair at a time.
+- Duplicates without a source address are recognized only after the previews have been created. An incomplete copy is reported only if all its models, at least two, are also in the other copy.
+- **Annulla unificazione…** is available for 30 days, as long as the copies are still in the Recycle Bin and the project hasn't been moved. Copies on USB sticks and network folders, which usually have no Recycle Bin, can be kept but not removed by **Unifica…**.
 
 ## License
 

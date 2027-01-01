@@ -1,0 +1,32 @@
+<Window x:Class="ThreeDHelper.Ui.Views.UnifyDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Unificare il progetto" Width="680" SizeToContent="Height" MaxHeight="620" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel Margin="16">
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,8"
+                   Text="Scegli quale copia tenere: riceve solo i file che le mancano. Le altre copie con la spunta vanno nel Cestino. Puoi annullare dal pannello del progetto finché restano nel Cestino." />
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button x:Name="Confirm" Content="Unifica" Style="{DynamicResource AccentButtonStyle}" IsDefault="True" Click="OnConfirm" Margin="0,0,8,0" />
+            <Button Content="Annulla" IsCancel="True" />
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <ItemsControl x:Name="Items" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel Margin="0,6" IsEnabled="{Binding IsAvailable}">
+                            <CheckBox DockPanel.Dock="Right" Content="Unifica" MinWidth="0" Margin="12,0,0,0" VerticalAlignment="Center" IsChecked="{Binding Include}" IsEnabled="{Binding CanExclude}"
+                                      ToolTip="Senza spunta questa copia resta com'è" />
+                            <RadioButton GroupName="Keep" IsChecked="{Binding Keep}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Title, StringFormat='Tieni la copia in {0}'}">
+                                <StackPanel Margin="4,0,0,0">
+                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Folder}" Style="{StaticResource Secondary}" ToolTip="{Binding Folder}" />
+                                    <TextBlock Text="{Binding Note}" FontSize="12" Foreground="{StaticResource StateWarning}" Visibility="{Binding Note, Converter={StaticResource PresentToVisible}}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </RadioButton>
+                        </DockPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</Window>
