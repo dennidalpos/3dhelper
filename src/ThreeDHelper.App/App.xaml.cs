@@ -2,7 +2,6 @@ using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using ThreeDHelper.Infrastructure;
 using ThreeDHelper.Infrastructure.Import;
 using ThreeDHelper.Infrastructure.Library;
@@ -15,7 +14,7 @@ namespace ThreeDHelper.Ui;
 
 public partial class App : Application
 {
-    private IHost? _host;
+    private ServiceProvider? _services;
     private string? _log;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -25,8 +24,7 @@ public partial class App : Application
         var paths = new AppPaths();
         _log = paths.Log;
 
-        var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
-        builder.Services
+        _services = new ServiceCollection()
             .AddSingleton(paths)
             .AddSingleton<SettingsStore>()
             .AddSingleton<LibraryIndex>()
@@ -40,15 +38,15 @@ public partial class App : Application
             .AddSingleton<OnlineViewModel>()
             .AddSingleton<SettingsViewModel>()
             .AddSingleton<MainViewModel>()
-            .AddSingleton<MainWindow>();
-        _host = builder.Build();
-        MainWindow = _host.Services.GetRequiredService<MainWindow>();
+            .AddSingleton<MainWindow>()
+            .BuildServiceProvider();
+        MainWindow = _services.GetRequiredService<MainWindow>();
         MainWindow.Show();
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
-        _host?.Dispose();
+        _services?.Dispose();
         base.OnExit(e);
     }
 

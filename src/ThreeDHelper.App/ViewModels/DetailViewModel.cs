@@ -164,7 +164,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         _status.Message = favorite ? "Aggiunto ai preferiti." : "Tolto dai preferiti.";
     });
 
-    private MeshEdit Edit => new()
+    private MeshEdit CurrentEdit() => new()
     {
         RotateX = (float)RotateX, RotateY = (float)RotateY, RotateZ = (float)RotateZ, ScalePercent = (float)ScalePercent, Units = Unit, Center = Center, DropToBed = DropToBed,
     };
@@ -249,7 +249,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     {
         if (Mesh is not { } mesh) return;
         var version = ++_editVersion;
-        var edit = Edit;
+        var edit = CurrentEdit();
         try
         {
             var (matrix, size) = await Task.Run(() =>
@@ -289,7 +289,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanSaveCopy))]
     private Task SaveCopyAsync() => _status.RunAsync("Salvataggio della copia…", async () =>
     {
-        var (mesh, edit, file) = (Mesh!, Edit, SelectedFile!);
+        var (mesh, edit, file) = (Mesh!, CurrentEdit(), SelectedFile!);
         var path = Path.Combine(Folder, file.RelativePath);
         var stem = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + " modificato");
         var target = stem + ".stl";
