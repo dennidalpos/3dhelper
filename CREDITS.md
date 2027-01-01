@@ -5,10 +5,10 @@
 | Component | Use | License |
 |---|---|---|
 | [.NET runtime, WPF and Microsoft.Extensions](https://github.com/dotnet) | Self-contained runtime and app host | MIT, Copyright (c) .NET Foundation and Contributors |
-| [Helix Toolkit](https://github.com/helix-toolkit/helix-toolkit) 3.1.2 | 3D viewer | MIT, Copyright (c) 2023 Helix Toolkit contributors |
-| [SharpDX](https://github.com/sharpdx/SharpDX) 4.2.0 | DirectX bindings used by Helix Toolkit | MIT, Copyright (c) 2010-2016 Alexandre Mutel |
-| [Cyotek.Drawing.BitmapFont](https://github.com/cyotek/Cyotek.Drawing.BitmapFont) 2.0.4 | Used by Helix Toolkit | MIT, Copyright (c) 2012-2022 Cyotek Ltd. |
-| [Community Toolkit](https://github.com/CommunityToolkit/dotnet) (Mvvm 8.4.2, Common and Diagnostics 8.3.2) | MVVM helpers | MIT, Copyright (c) .NET Foundation and Contributors |
+| [Vortice.Windows](https://github.com/amerkoleci/Vortice.Windows) 3.9.0 | DirectX bindings used by the 3D viewer | MIT, Copyright (c) Amer Koleci and Contributors |
+| [Vortice.Mathematics](https://github.com/amerkoleci/Vortice.Mathematics) 2.1.0 | Used by Vortice.Windows | MIT, Copyright (c) Amer Koleci and contributors |
+| [SharpGen.Runtime](https://github.com/SharpGenTools/SharpGenTools) 2.4.2-beta | Used by Vortice.Windows | MIT, Copyright (c) 2010-2017 Alexandre Mutel, 2017 Jeremy Koritzinsky |
+| [Community Toolkit](https://github.com/CommunityToolkit/dotnet) (Mvvm 8.4.2) | MVVM helpers | MIT, Copyright (c) .NET Foundation and Contributors |
 | [Microsoft Edge WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2) 1.0.4443.33 | Thingiverse browser tab | BSD 3-Clause, Copyright (c) Microsoft Corporation |
 | [Microsoft.Data.Sqlite](https://github.com/dotnet/efcore) 11.0.1 | Library index | MIT, Copyright (c) .NET Foundation and Contributors |
 | [SQLitePCLRaw](https://github.com/ericsink/SQLitePCL.raw) 3.0.5 | SQLite bindings | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), Copyright 2014-2026 SourceGear, LLC |

@@ -16,11 +16,10 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="HelixToolkit.Wpf.SharpDX" Version="3.1.2" />
-    <!-- Roslyn serve a Helix solo per le superfici con codice dinamico, qui non usate: circa 9,5 MB in meno -->
-    <PackageReference Include="Microsoft.CodeAnalysis.Common" Version="4.11.0" ExcludeAssets="all" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.11.0" ExcludeAssets="all" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
+    <PackageReference Include="Vortice.D3DCompiler" Version="3.9.0" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.9.0" />
+    <PackageReference Include="Vortice.Direct3D9" Version="3.9.0" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
     <ProjectReference Include="..\ThreeDHelper.Infrastructure\ThreeDHelper.Infrastructure.csproj" />
   </ItemGroup>
