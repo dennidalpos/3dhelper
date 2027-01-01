@@ -1,7 +1,8 @@
 <UserControl x:Class="ThreeDHelper.Ui.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:c="clr-namespace:ThreeDHelper.Ui.Controls">
+             xmlns:c="clr-namespace:ThreeDHelper.Ui.Controls"
+             xmlns:v="clr-namespace:ThreeDHelper.Ui.Views">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <WrapPanel Margin="8">
             <c:Card Header="Cartella della libreria">
@@ -41,13 +42,7 @@
             </c:Card>
 
             <c:Card Header="Slicer">
-                <StackPanel>
-                    <TextBlock Text="{Binding SlicerText, Mode=OneWay}" Margin="0,0,0,8" TextWrapping="Wrap" />
-                    <WrapPanel>
-                        <Button Content="Scegli programma…" Command="{Binding ChooseSlicerCommand}" Margin="0,0,8,0" />
-                        <Button Content="Usa il predefinito" Command="{Binding ClearSlicerCommand}" />
-                    </WrapPanel>
-                </StackPanel>
+                <v:SlicerPicker DataContext="{Binding Slicer}" />
             </c:Card>
 
             <c:Card Header="Informazioni">

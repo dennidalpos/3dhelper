@@ -33,6 +33,7 @@ public partial class App : Application
             .AddSingleton<Reorganizer>()
             .AddSingleton<Inbox>()
             .AddSingleton<StatusViewModel>()
+            .AddSingleton<SlicerViewModel>()
             .AddSingleton<LibraryViewModel>()
             .AddSingleton<ReorganizeViewModel>()
             .AddSingleton<OnlineViewModel>()

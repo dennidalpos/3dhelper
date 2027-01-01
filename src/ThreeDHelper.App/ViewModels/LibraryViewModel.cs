@@ -25,8 +25,13 @@ public sealed partial class ProjectCard(Project project, string signature) : Obs
     public string Signature { get; } = signature;
     public int ModelCount { get; } = project.Models.Count();
     public string Author => Labels.Author(Project.Metadata.Author);
-    public string Subtitle => $"{Labels.Category(Project.Category)} · {Labels.Models(ModelCount)}";
-    public string FullName => $"{Project.Name}, {Author}";
+    /// <summary>Nome sul disco; i file sciolti nella radice non hanno una cartella propria.</summary>
+    public string FileName { get; } = Path.GetFileName(project.RelativePath) is { Length: > 0 } name ? name : project.Name;
+    public string Models => Labels.Models(ModelCount);
+    public string Code => Labels.Code(Project.Metadata.ThingCode);
+    public string FullName => $"{Project.Name}, {Author}, {Models}, {Code}";
+    /// <summary>Categoria in snake_case, uguale anche per le cartelle non ancora riordinate.</summary>
+    public string Category { get; } = NameNormalizer.SnakePath(project.Category);
     /// <summary>Larghezza in pixel con cui è stata letta l'anteprima.</summary>
     public int ThumbnailWidth { get; set; }
     [ObservableProperty] public partial ImageSource? Thumbnail { get; set; }
@@ -76,9 +81,8 @@ public sealed partial class ImportProposal : ObservableObject
 
 public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 {
-    public const string AllTags = "Tutti i tag";
-
     private readonly SettingsStore _settings;
+    private readonly SlicerViewModel _slicer;
     private readonly LibraryIndex _index;
     private readonly PreviewService _previews;
     private readonly ProjectImporter _importer;
@@ -100,9 +104,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     // Importazioni e riordini cambiano gli stessi file: uno alla volta.
     private readonly SemaphoreSlim _fileGate = new(1);
 
-    public LibraryViewModel(SettingsStore settings, LibraryIndex index, PreviewService previews, ProjectImporter importer, Inbox inbox, Reorganizer reorganizer, AppPaths paths, StatusViewModel status)
+    public LibraryViewModel(SettingsStore settings, LibraryIndex index, PreviewService previews, ProjectImporter importer, Inbox inbox, Reorganizer reorganizer, AppPaths paths, SlicerViewModel slicer, StatusViewModel status)
     {
-        (_settings, _index, _previews, _importer, _inbox, _reorganizer, _status) = (settings, index, previews, importer, inbox, reorganizer, status);
+        (_settings, _index, _previews, _importer, _inbox, _reorganizer, _slicer, _status) = (settings, index, previews, importer, inbox, reorganizer, slicer, status);
         _browserDownloads = Path.Combine(paths.Root, "downloads");
         View = CollectionViewSource.GetDefaultView(Cards);
         View.Filter = o => Matches((ProjectCard)o);
@@ -111,7 +115,6 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     public ObservableCollection<ProjectCard> Cards { get; } = [];
     public ICollectionView View { get; }
     public ObservableCollection<TreeNode> Tree { get; } = [];
-    public ObservableCollection<string> TagList { get; } = [AllTags];
     public ObservableCollection<ImportProposal> Pending { get; } = [];
     public ObservableCollection<string> WatchedFolders { get; } = [];
     public string? Root => _settings.Current.LibraryRoot;
@@ -171,18 +174,18 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     }
 
     [ObservableProperty] public partial string SearchText { get; set; } = "";
-    [ObservableProperty] public partial string SelectedTag { get; set; } = AllTags;
     [ObservableProperty] public partial bool ShowAsList { get; set; }
     [ObservableProperty] public partial ProjectCard? SelectedCard { get; set; }
     [ObservableProperty] public partial DetailViewModel? Detail { get; set; }
-    public bool HasTags => TagList.Count > 1;
     [ObservableProperty] public partial bool IsFilteredEmpty { get; set; }
     [ObservableProperty] public partial bool IsLibraryEmpty { get; set; }
     [ObservableProperty] public partial string Summary { get; set; } = "";
 
-    /// <summary>Categorie in uso, cartelle create dall'utente e struttura di Thingiverse.</summary>
-    public IReadOnlyList<string> Categories =>
-        [.. UsedCategories.Concat(CategoryCatalog.All.Select(c => c.Path)).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase)];
+    /// <summary>Nomi leggibili di categorie in uso, cartelle create dall'utente e struttura di Thingiverse.</summary>
+    public IReadOnlyList<string> Categories => [.. CategoryPaths.Select(CategoryCatalog.TitleOf)];
+
+    private IEnumerable<string> CategoryPaths =>
+        UsedCategories.Concat(CategoryCatalog.All.Select(c => c.Path)).DistinctBy(NameNormalizer.SnakePath).OrderBy(CategoryCatalog.TitleOf, StringComparer.CurrentCultureIgnoreCase);
 
     public IReadOnlyList<string> UsedCategories =>
         [.. Cards.Select(c => c.Project.Category).Concat(_folders).Where(c => c.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
@@ -366,7 +369,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     private static ImportProposal ToProposal(Found f) => new()
     {
-        Source = f.Source, Name = f.Info.Name, Author = f.Info.Author ?? "", Note = NoteFor(f.Info), Category = f.Info.Category, Extra = f.Extra, InLibrary = f.InLibrary, IsTemporary = f.IsTemporary,
+        Source = f.Source, Name = f.Info.Name, Author = f.Info.Author ?? "", Note = NoteFor(f.Info), Category = CategoryCatalog.TitleOf(f.Info.Category), Extra = f.Extra, InLibrary = f.InLibrary, IsTemporary = f.IsTemporary,
     };
 
     private void PendingChanged()
@@ -459,12 +462,12 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         var projects = LibraryScanner.Scan(root).Projects;
         if (item.InLibrary is { } own)
         {
-            var category = NameNormalizer.CleanCategory(item.Category);
+            var category = NameNormalizer.SnakePath(item.Category);
             if (category.Length == 0) category = CategorySuggester.Suggest(own.Name, own.Metadata.Tags, []);
             var plan = ReorganizePlanner.Plan(root, [.. projects.Select(p => p.RelativePath.Equals(own.RelativePath, StringComparison.OrdinalIgnoreCase) ? p with { Category = category } : p)])
                 .Where(p => p.Project.RelativePath.Equals(own.RelativePath, StringComparison.OrdinalIgnoreCase)).ToList();
             if (_reorganizer.Apply(root, plan).Failures is [var problem, ..]) throw new IOException(problem);
-            return $"{own.Name} in {category}";
+            return $"{own.Name} in {Labels.Category(category)}";
         }
         var result = _importer.Add(root, item.Source, projects, item.Category, item.Extra);
         // L'importazione è completa: se il Cestino non risponde non va riproposta.
@@ -475,7 +478,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             RecycleBin.Send(item.Source);
             RemoveIfEmpty(root, Path.GetDirectoryName(item.Source)!);
         }
-        return !result.Merged ? $"{result.Name} in {result.Category}" : result.Added == 0 ? $"{result.Name} era già completo" : $"{result.Name}, {result.Added} file aggiunti";
+        return !result.Merged ? $"{result.Name} in {Labels.Category(result.Category)}" : result.Added == 0 ? $"{result.Name} era già completo" : $"{result.Name}, {result.Added} file aggiunti";
     }
 
     /// <summary>Toglie la cartella della libreria che conteneva solo ZIP ormai estratti.</summary>
@@ -526,12 +529,6 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             if (target is null && selected is not null) CloseDetail();
         }
         BuildTree();
-        var tag = SelectedTag;
-        TagList.Clear();
-        TagList.Add(AllTags);
-        foreach (var t in Cards.SelectMany(c => c.Project.Metadata.Tags).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase)) TagList.Add(t);
-        SelectedTag = TagList.Contains(tag) ? tag : AllTags;
-        OnPropertyChanged(nameof(HasTags));
         OnPropertyChanged(nameof(Categories));
         ApplyFilter();
     }
@@ -551,7 +548,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         Tree.Add(personal);
         Tree.Add(site);
         var nodes = new Dictionary<string, TreeNode>(StringComparer.OrdinalIgnoreCase);
-        foreach (var path in Categories) Node(path);
+        foreach (var path in CategoryPaths) Node(path);
         var repeated = Cards.GroupBy(c => c.Project.Name, StringComparer.CurrentCultureIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
         foreach (var card in Cards.OrderBy(c => c.Project.Name, StringComparer.CurrentCultureIgnoreCase))
         {
@@ -573,10 +570,11 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
         TreeNode Node(string path)
         {
-            if (nodes.TryGetValue(path, out var node)) return node;
+            var key = NameNormalizer.SnakePath(path);
+            if (nodes.TryGetValue(key, out var node)) return node;
             var parent = Path.GetDirectoryName(path) is { Length: > 0 } up ? Node(up) : CategoryCatalog.Contains(path) ? site : personal;
-            node = new TreeNode(NodeKind.Category, path.Length == 0 ? "Senza categoria" : Path.GetFileName(path), path) { IsExpanded = expanded.GetValueOrDefault(path.Length == 0 ? "Senza categoria" : path) };
-            nodes.Add(path, node);
+            node = new TreeNode(NodeKind.Category, path.Length == 0 ? "Senza categoria" : Path.GetFileName(CategoryCatalog.TitleOf(path)), path) { IsExpanded = expanded.GetValueOrDefault(path.Length == 0 ? "Senza categoria" : path) };
+            nodes.Add(key, node);
             parent.Children.Add(node);
             return node;
         }
@@ -615,11 +613,11 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private async Task AddCategoryAsync()
     {
         if (Root is not { } root) return;
-        var start = _node is { Kind: NodeKind.Category, Path.Length: > 0 } ? _node.Path + "\\" : "";
+        var start = _node is { Kind: NodeKind.Category, Path.Length: > 0 } ? CategoryCatalog.TitleOf(_node.Path) + "\\" : "";
         var dialog = new Views.CategoryDialog("Nuova categoria", "Scegli una categoria di Thingiverse o scrivine una tua. Usa \\ per le sottocategorie.", "Crea", start, Categories) { Owner = Application.Current.MainWindow };
         if (dialog.ShowDialog() != true) return;
         var name = dialog.Category; // si legge qui: la modifica gira su un altro thread
-        await ChangeCategoriesAsync(() => $"Categoria creata: {CategoryFolders.Create(root, name)}.");
+        await ChangeCategoriesAsync(() => $"Categoria creata: {Labels.Category(CategoryFolders.Create(root, name))}.");
     }
 
     private bool CanChangeCategory => _node is { Kind: NodeKind.Category, Path.Length: > 0 } && !CategoryCatalog.IsFixed(_node.Path);
@@ -628,12 +626,12 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private async Task RenameCategoryAsync()
     {
         if (Root is not { } root || _node is not { } node) return;
-        var dialog = new Views.CategoryDialog("Rinomina categoria", $"Nuovo nome per «{node.Path}». I progetti al suo interno si spostano con la cartella.", "Rinomina", node.Path, Categories) { Owner = Application.Current.MainWindow };
+        var dialog = new Views.CategoryDialog("Rinomina categoria", $"Nuovo nome per «{node.Label}». I progetti al suo interno si spostano con la cartella.", "Rinomina", CategoryCatalog.TitleOf(node.Path), Categories) { Owner = Application.Current.MainWindow };
         if (dialog.ShowDialog() != true) return;
         var name = dialog.Category;
         if (!await ConfirmLeaveAsync()) return;
         StopPreviews();
-        await ChangeCategoriesAsync(() => $"Categoria rinominata: {CategoryFolders.Rename(root, node.Path, name, LibraryScanner.Scan(root).Projects)}.");
+        await ChangeCategoriesAsync(() => $"Categoria rinominata: {Labels.Category(CategoryFolders.Rename(root, node.Path, name, LibraryScanner.Scan(root).Projects))}.");
     }
 
     [RelayCommand(CanExecute = nameof(CanChangeCategory))]
@@ -643,7 +641,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         await ChangeCategoriesAsync(() =>
         {
             CategoryFolders.Remove(root, node.Path);
-            return $"Categoria tolta: {node.Path}.";
+            return $"Categoria tolta: {node.Label}.";
         });
     }
 
@@ -663,16 +661,15 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         {
             NodeKind.Favorites => p.Metadata.Favorite,
             NodeKind.Section => CategoryCatalog.Contains(p.Category) == (_node.Label == SiteSection),
-            NodeKind.Category => _node.Path.Length == 0 ? p.Category.Length == 0
-                : p.Category.Equals(_node.Path, StringComparison.OrdinalIgnoreCase) || p.Category.StartsWith(_node.Path + "\\", StringComparison.OrdinalIgnoreCase),
+            NodeKind.Category => _node.Path.Length == 0 ? card.Category.Length == 0 : CategoryFolders.IsIn(card.Category, NameNormalizer.SnakePath(_node.Path)),
             NodeKind.Project => p.RelativePath.Equals(_node.Path, StringComparison.OrdinalIgnoreCase),
             _ => true,
         };
-        if (!inNode || (SelectedTag != AllTags && !p.Metadata.Tags.Contains(SelectedTag, StringComparer.OrdinalIgnoreCase))) return false;
+        if (!inNode) return false;
         foreach (var word in SearchText.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
             bool Has(string? text) => text?.Contains(word, StringComparison.CurrentCultureIgnoreCase) == true;
-            if (!(Has(p.Name) || Has(p.RelativePath) || Has(p.Category) || Has(p.Metadata.Author) || Has(p.Metadata.Notes)
+            if (!(Has(p.Name) || Has(p.RelativePath) || Has(p.Category) || Has(CategoryCatalog.TitleOf(p.Category)) || Has(p.Metadata.ThingCode) || Has(p.Metadata.Author) || Has(p.Metadata.Notes)
                 || p.Metadata.Tags.Any(Has) || p.Files.Any(f => Has(f.RelativePath)))) return false;
         }
         return true;
@@ -702,15 +699,11 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ClearFilters()
     {
-        (SearchText, SelectedTag) = ("", AllTags);
+        SearchText = "";
         if (Tree.Count > 0) Tree[0].IsSelected = true;
     }
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();
-    partial void OnSelectedTagChanged(string value)
-    {
-        if (value is not null) ApplyFilter();
-    }
 
     private bool _updating, _asking, _isScanned;
 
@@ -763,7 +756,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     {
         var file = Detail is { } d && d.Project.RelativePath == value?.Project.RelativePath ? d.SelectedFile?.RelativePath : null;
         Detail?.Dispose();
-        Detail = value is null || Root is null ? null : new DetailViewModel(Root, value.Project, file, this, _previews, _settings, _status);
+        Detail = value is null || Root is null ? null : new DetailViewModel(Root, value.Project, file, this, _previews, _slicer, _status);
     }
 
     private void CloseDetail()

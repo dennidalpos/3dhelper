@@ -74,6 +74,8 @@ public sealed class Reorganizer(AppPaths paths)
         if (File.Exists(oldSidecar) && !oldSidecar.Equals(newSidecar, StringComparison.OrdinalIgnoreCase)) journal.Move(oldSidecar, newSidecar);
         journal.Write(newSidecar, MetadataStore.Serialize(item.Metadata), oldSidecar);
 
+        foreach (var directory in item.Moves.Select(m => Path.GetDirectoryName(Path.Combine(root, m.To))!).Append(target).Distinct(StringComparer.OrdinalIgnoreCase)) journal.MatchCase(directory);
+
         foreach (var directory in item.Moves.Select(m => Path.GetDirectoryName(Path.Combine(root, m.From))!).Append(Path.GetDirectoryName(oldSidecar)!)
             .Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(d => d.Length))
             if (Directory.Exists(directory)) journal.RemoveEmptyUpwards(directory);

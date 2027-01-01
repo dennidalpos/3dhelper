@@ -10,11 +10,12 @@
                 <c:IconButton x:Name="ForwardButton" Glyph="&#xE72A;" Label="Avanti" Click="OnForward" IsEnabled="False" Margin="0,0,4,0" />
                 <c:IconButton Glyph="&#xE72C;" Label="Ricarica" Click="OnReload" Margin="0,0,12,0" />
                 <c:SearchBox Width="260" Placeholder="Cerca su Thingiverse" Text="{Binding Query}" KeyDown="OnQueryKey" />
-                <ComboBox Width="180" Margin="8,0" ItemsSource="{Binding Categories, Mode=OneTime}" DisplayMemberPath="Path" SelectedItem="{Binding Category}" AutomationProperties.Name="Categoria di Thingiverse" />
+                <ComboBox Width="180" Margin="8,0" ItemsSource="{Binding Categories, Mode=OneTime}" DisplayMemberPath="Title" SelectedItem="{Binding Category}" AutomationProperties.Name="Categoria di Thingiverse" />
                 <Button Content="Cerca" Click="OnSearch" Margin="0,0,12,0" />
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Content="Accedi" Click="OnLogin" Margin="8,0,0,0" Visibility="{Binding IsSignedOut, Converter={StaticResource BoolToVisible}}" ToolTip="Apre la pagina di accesso di Thingiverse. L'app non vede la password." />
+                <Button Content="Accedi" Click="OnLogin" Margin="8,0,0,0" Visibility="{Binding IsSignedOut, Converter={StaticResource BoolToVisible}}" ToolTip="Apre la pagina di accesso di Thingiverse. Il browser dell'app può ricordare la password, cifrata da Windows." />
+                <Button Content="Disconnetti…" Click="OnLogout" Margin="8,0,0,0" Visibility="{Binding IsSignedIn, Converter={StaticResource BoolToVisible}}" ToolTip="Toglie l'accesso salvato in questa app" />
                 <Button Content="Apri nel browser" Click="OnExternal" Margin="8,0,0,0" ToolTip="Apre questa pagina nel browser di Windows" />
             </StackPanel>
             <TextBlock Text="{Binding Address}" VerticalAlignment="Center" Opacity="0.75" TextTrimming="CharacterEllipsis" ToolTip="{Binding Address}" />

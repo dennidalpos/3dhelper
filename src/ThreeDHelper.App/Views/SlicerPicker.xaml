@@ -1,0 +1,45 @@
+<UserControl x:Class="ThreeDHelper.Ui.Views.SlicerPicker"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <StackPanel Visibility="{Binding HasFound, Converter={StaticResource BoolToVisible}}">
+            <TextBlock Text="Scegli lo slicer predefinito: i modelli si aprono con questo." TextWrapping="Wrap" Margin="0,0,0,8" />
+            <ListBox ItemsSource="{Binding Found}" SelectedItem="{Binding Selected}" MaxHeight="260" AutomationProperties.Name="Slicer predefinito">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel ToolTip="{Binding Path}">
+                            <RadioButton IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}, Mode=OneWay}" IsHitTestVisible="False" Focusable="False" MinWidth="0" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <StackPanel>
+                                <TextBlock Text="{Binding Title}" />
+                                <TextBlock Text="{Binding Path}" Style="{StaticResource Secondary}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </StackPanel>
+        <StackPanel Visibility="{Binding IsMissing, Converter={StaticResource BoolToVisible}}">
+            <TextBlock Text="Nessuno slicer trovato su questo PC. Indica il programma, oppure scaricane uno: la pagina ufficiale si apre nel browser predefinito." TextWrapping="Wrap" Margin="0,0,0,8" />
+            <ItemsControl ItemsSource="{Binding Downloads}" Focusable="False">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button ToolTip="{Binding Download}" Margin="0,0,8,8"
+                                Command="{Binding DataContext.DownloadCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name, StringFormat='Scarica {0}'}">
+                            <TextBlock Text="{Binding Name, StringFormat='Scarica {0}'}" />
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+        <WrapPanel Margin="0,8,0,0">
+            <Button Content="Scegli programma…" Command="{Binding ChooseCommand}" Margin="0,0,8,0" ToolTip="Indica l'eseguibile dello slicer" />
+            <Button Content="Cerca di nuovo" Command="{Binding SearchCommand}" ToolTip="Dopo aver installato uno slicer" />
+        </WrapPanel>
+    </StackPanel>
+</UserControl>

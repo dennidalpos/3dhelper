@@ -28,13 +28,13 @@ public class ImportTests
         using var temp = new TempFolder();
         var zip = Zip(temp, "Bear paw vase - 991400.zip", ("wrap/files/a+b.stl", Model), ("wrap/images/x.jpg", [1]), ("wrap/README.txt", "hi"u8.ToArray()), ("wrap/files/con.stl", Model));
         var result = new ProjectImporter().Import(temp.Library, zip, null, []);
-        Assert.Equal(@"Casa\Decorazioni\Bear paw vase", result.RelativePath);
+        Assert.Equal(@"casa\decorazioni\bear_paw_vase", result.RelativePath);
         var project = Assert.Single(LibraryScanner.Scan(temp.Library).Projects);
         Assert.Equal("https://www.thingiverse.com/thing:991400", project.Metadata.SourceUrl);
-        Assert.Equal([@"docs\README.txt", @"files\_con.stl", @"files\a b.stl", @"images\x.jpg"], project.Files.Select(f => f.RelativePath).Order(StringComparer.Ordinal));
+        Assert.Equal([@"docs\readme.txt", @"files\_con.stl", @"files\a_b.stl", @"images\x.jpg"], project.Files.Select(f => f.RelativePath).Order(StringComparer.Ordinal));
         Assert.False(Directory.Exists(Path.Combine(temp.Library, LibraryScanner.StagingFolder)));
         Assert.True(File.Exists(zip));
-        Assert.Equal(@"Casa\Decorazioni\Bear paw vase (2)", new ProjectImporter().Import(temp.Library, zip, null, []).RelativePath);
+        Assert.Equal(@"casa\decorazioni\bear_paw_vase_2", new ProjectImporter().Import(temp.Library, zip, null, []).RelativePath);
     }
 
     [Theory]
@@ -70,7 +70,7 @@ public class ImportTests
         using var temp = new TempFolder();
         var source = Directory.CreateDirectory(Path.Combine(temp.Root, "Il_mio_pezzo")).FullName;
         File.WriteAllBytes(Path.Combine(source, "p.stl"), Model);
-        Assert.Equal(@"Ricambi\Il mio pezzo", new ProjectImporter().Import(temp.Library, source, "Ricambi", []).RelativePath);
+        Assert.Equal(@"ricambi\il_mio_pezzo", new ProjectImporter().Import(temp.Library, source, "Ricambi", []).RelativePath);
         Assert.True(File.Exists(Path.Combine(source, "p.stl")));
         Assert.Throws<InvalidDataException>(() => new ProjectImporter().Import(temp.Library, temp.Root, null, []));
     }
@@ -90,8 +90,8 @@ public class ImportTests
         var same = Auto(temp, Zip(temp, "Vase_1234567.zip", ("files/rinominato.stl", Model)));
         Assert.Equal((true, 0), (same.Merged, same.Added));
         var more = Auto(temp, Zip(temp, "Vase - 1234567 (1).zip", ("files/a.stl", other), ("README.txt", "Vase by Ada on Thingiverse: https://www.thingiverse.com/thing:1234567"u8.ToArray())));
-        Assert.Equal((true, 2, @"Casa\Decorazioni\Vase"), (more.Merged, more.Added, more.RelativePath));
-        Assert.Equal([@"docs\README.txt", @"files\a (2).stl", @"files\a.stl"], Files(temp));
+        Assert.Equal((true, 2, @"casa\decorazioni\vase"), (more.Merged, more.Added, more.RelativePath));
+        Assert.Equal([@"docs\readme.txt", @"files\a.stl", @"files\a_2.stl"], Files(temp));
         Assert.Equal(Model, File.ReadAllBytes(Path.Combine(temp.Library, @"Casa\Decorazioni\Vase\files\a.stl")));
     }
 
@@ -100,14 +100,14 @@ public class ImportTests
     {
         using var temp = new TempFolder();
         Auto(temp, Zip(temp, "Spice rack.zip", ("a.stl", Model)));
-        var inside = Path.Combine(temp.Library, @"Casa\Cucina\Spice rack\variante.zip");
+        var inside = Path.Combine(temp.Library, @"casa\cucina\spice_rack\variante.zip");
         File.Move(Zip(temp, "v.zip", ("b.stl", Shapes.BinaryStl(Shapes.Box(4, 5, 6)))), inside);
         Assert.True(Auto(temp, inside).Merged);
         File.Delete(inside);
         Assert.Equal([@"files\a.stl", @"files\b.stl"], Files(temp));
         var beside = Path.Combine(temp.Library, @"Casa\Cucina\Vase.zip");
         File.Move(Zip(temp, "w.zip", ("c.stl", Model)), beside);
-        Assert.Equal(@"Casa\Cucina\Vase", Auto(temp, beside).RelativePath);
+        Assert.Equal(@"casa\cucina\vase", Auto(temp, beside).RelativePath);
     }
 
     [Fact]
@@ -128,10 +128,10 @@ public class ImportTests
         Assert.Empty(Directory.EnumerateFileSystemEntries(temp.Library));
         // I dati della pagina del sito valgono più del nome del file.
         var page = ThingiverseSite.ReadPage("https://www.thingiverse.com/thing:1234567/files", "Soap Dispenser by Ada - Thingiverse");
-        Assert.Equal(("Soap Dispenser", @"Casa\Bagno"), (ProjectImporter.Inspect(temp.Library, zip, [], [], page).Name, ProjectImporter.Inspect(temp.Library, zip, [], [], page).Category));
+        Assert.Equal(("Soap Dispenser", @"casa\bagno"), (ProjectImporter.Inspect(temp.Library, zip, [], [], page).Name, ProjectImporter.Inspect(temp.Library, zip, [], [], page).Category));
         new ProjectImporter().Add(temp.Library, zip, [], "Mie cose", page);
         var project = Assert.Single(LibraryScanner.Scan(temp.Library).Projects);
-        Assert.Equal((@"Mie cose\Soap Dispenser", "Ada"), (project.RelativePath, project.Metadata.Author));
+        Assert.Equal((@"mie_cose\soap_dispenser", "Soap Dispenser", "Ada"), (project.RelativePath, project.Name, project.Metadata.Author));
         Assert.Equal(project.Name, ProjectImporter.Inspect(temp.Library, zip, [project], ["Mie cose"]).Existing!.Name);
     }
 
@@ -141,9 +141,9 @@ public class ImportTests
         using var temp = new TempFolder();
         string Add(string author, int id) => new ProjectImporter().Add(temp.Library, Zip(temp, $"{id}.zip", ("a.stl", Model)), LibraryScanner.Scan(temp.Library).Projects, "Vasi",
             new ProjectMetadata { Name = "Vase", Author = author, SourceUrl = $"https://www.thingiverse.com/thing:{id}" }).RelativePath;
-        Assert.Equal(@"Vasi\Vase", Add("Ada", 1));
-        Assert.Equal(@"Vasi\Vase (Bob B)", Add("Bob_B", 2));
-        Assert.Equal(@"Vasi\Vase (Bob B) (2)", Add("Bob_B", 3));
+        Assert.Equal(@"vasi\vase", Add("Ada", 1));
+        Assert.Equal(@"vasi\vase_bob_b", Add("Bob_B", 2));
+        Assert.Equal(@"vasi\vase_bob_b_2", Add("Bob_B", 3));
     }
 
     [Fact]
@@ -198,6 +198,14 @@ public class ThingiverseSiteTests
         Assert.Null(ThingiverseSite.ReadPage("https://www.thingiverse.com/search?q=a", "Search"));
         Assert.Null(ThingiverseSite.ReadPage("https://evil.example/thing:1", "a by b - Thingiverse"));
     }
+
+    [Theory]
+    [InlineData(".thingiverse.com", "session", true)]
+    [InlineData("www.thingiverse.com", "token", true)]
+    [InlineData(".thingiverse.com", "_cfuvid", false)]
+    [InlineData(".thingiverse.com", "__cf_bm", false)]
+    [InlineData(".evil.example", "session", false)]
+    public void Only_sign_in_cookies_are_kept(string domain, string name, bool expected) => Assert.Equal(expected, ThingiverseSite.IsSessionCookie(domain, name));
 
     [Fact]
     public void Search_addresses_are_escaped()

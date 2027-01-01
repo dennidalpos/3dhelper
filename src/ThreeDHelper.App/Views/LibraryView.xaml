@@ -47,9 +47,7 @@
                 <DockPanel DockPanel.Dock="Top" Margin="4,0,4,8">
                     <c:IconButton DockPanel.Dock="Right" Glyph="&#xE72C;" Label="Rileggi la cartella" Command="{Binding RefreshCommand}" Margin="8,0,0,0" />
                     <Button DockPanel.Dock="Right" Style="{DynamicResource AccentButtonStyle}" Content="Importa…" Command="{Binding ImportFilesCommand}" Margin="8,0,0,0" ToolTip="Puoi anche trascinare ZIP, modelli o cartelle nella finestra" />
-                    <ComboBox DockPanel.Dock="Right" Width="120" Margin="8,0,0,0" ItemsSource="{Binding TagList}" SelectedItem="{Binding SelectedTag}" AutomationProperties.Name="Filtra per tag"
-                              Visibility="{Binding HasTags, Converter={StaticResource BoolToVisible}}" />
-                    <c:SearchBox Placeholder="Cerca nella libreria" Text="{Binding SearchText, Delay=200}" ToolTip="Cerca per nome, categoria, tag, autore, note o file" />
+                    <c:SearchBox Placeholder="Cerca nella libreria" Text="{Binding SearchText, Delay=200}" ToolTip="Cerca per nome, categoria, autore, codice Thingiverse, note o file" />
                 </DockPanel>
                 <DockPanel DockPanel.Dock="Bottom" Margin="6,4,4,0">
                     <ToggleButton DockPanel.Dock="Right" Content="Elenco" IsChecked="{Binding ShowAsList}" Margin="8,0,0,0" ToolTip="Mostra i progetti in righe compatte" />
@@ -80,9 +78,10 @@
                                                 <TextBlock Text="&#xE735;" Style="{StaticResource Icon}" Foreground="Gold" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" AutomationProperties.Name="Preferito"
                                                            Visibility="{Binding Project.Metadata.Favorite, Converter={StaticResource BoolToVisible}}" />
                                             </Grid>
-                                            <TextBlock Text="{Binding Project.Name}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="18" LineStackingStrategy="BlockLineHeight" Height="36" Margin="2,4,2,0" />
+                                            <TextBlock Text="{Binding FileName}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="18" LineStackingStrategy="BlockLineHeight" Height="36" Margin="2,4,2,0" />
                                             <TextBlock Text="{Binding Author}" Style="{StaticResource Secondary}" Margin="2,2,2,0" />
-                                            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Secondary}" Margin="2,0" />
+                                            <TextBlock Text="{Binding Models}" Style="{StaticResource Secondary}" Margin="2,0" />
+                                            <TextBlock Text="{Binding Code}" Style="{StaticResource Secondary}" Margin="2,0" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </Setter.Value>
@@ -103,9 +102,9 @@
                                                         <DockPanel>
                                                             <TextBlock Text="&#xE735;" Style="{StaticResource Icon}" FontSize="12" Foreground="Gold" Margin="0,0,6,0" AutomationProperties.Name="Preferito"
                                                                        Visibility="{Binding Project.Metadata.Favorite, Converter={StaticResource BoolToVisible}}" />
-                                                            <TextBlock Text="{Binding Project.Name}" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis" />
                                                         </DockPanel>
-                                                        <TextBlock Style="{StaticResource Secondary}"><Run Text="{Binding Author, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Subtitle, Mode=OneWay}" /></TextBlock>
+                                                        <TextBlock Style="{StaticResource Secondary}"><Run Text="{Binding Author, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Models, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Code, Mode=OneWay}" /></TextBlock>
                                                     </StackPanel>
                                                 </DockPanel>
                                             </DataTemplate>
@@ -116,7 +115,7 @@
                         </Style>
                     </ListBox.Style>
                 </ListBox>
-                <c:EmptyState Title="Nessun progetto trovato" Text="Nessun progetto corrisponde alla ricerca, al tag o alla cartella scelti."
+                <c:EmptyState Title="Nessun progetto trovato" Text="Nessun progetto corrisponde alla ricerca o alla cartella scelta."
                               Action="Mostra tutti i progetti" Command="{Binding ClearFiltersCommand}" Visibility="{Binding IsFilteredEmpty, Converter={StaticResource BoolToVisible}}" />
                 <c:EmptyState Title="La libreria è vuota" Text="Trascina qui uno ZIP, un modello o una cartella, oppure scegli i file."
                               Action="Importa…" Command="{Binding ImportFilesCommand}" Visibility="{Binding IsLibraryEmpty, Converter={StaticResource BoolToVisible}}" />

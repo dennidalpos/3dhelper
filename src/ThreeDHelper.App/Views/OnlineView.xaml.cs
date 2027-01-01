@@ -8,6 +8,7 @@ using Microsoft.Web.WebView2.Wpf;
 using ThreeDHelper.Core.Library;
 using ThreeDHelper.Infrastructure.Import;
 using ThreeDHelper.Infrastructure.Online;
+using ThreeDHelper.Ui.Controls;
 using ThreeDHelper.Ui.ViewModels;
 
 namespace ThreeDHelper.Ui.Views;
@@ -16,6 +17,7 @@ namespace ThreeDHelper.Ui.Views;
 public partial class OnlineView : UserControl
 {
     private WebView2? _web;
+    private bool _isKept;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(3) };
 
     public OnlineView()
@@ -64,6 +66,8 @@ public partial class OnlineView : UserControl
         core.Settings.AreHostObjectsAllowed = false;
         core.Settings.IsWebMessageEnabled = false;
         core.Settings.AreDevToolsEnabled = false;
+        // Il browser chiede se ricordare la password e la ricompila da solo: l'app non la legge mai.
+        core.Settings.IsPasswordAutosaveEnabled = true;
         core.SourceChanged += (_, _) => model.Address = ThingiverseSite.IsSite(core.Source) ? core.Source
             // Nelle pagine di accesso l'indirizzo contiene dati della sessione: basta il sito.
             : Uri.TryCreate(core.Source, UriKind.Absolute, out var page) ? page.GetLeftPart(UriPartial.Authority) : "";
@@ -81,9 +85,45 @@ public partial class OnlineView : UserControl
         try
         {
             var session = ThingiverseSite.ParseSession(await core.ExecuteScriptAsync(ThingiverseSite.SessionScript));
-            if (session != SiteSession.Unknown) model.Session = session;
+            if (session == SiteSession.Unknown) return;
+            var isNew = session == SiteSession.SignedIn && !_isKept;
+            model.Read(session);
+            _isKept = session == SiteSession.SignedIn;
+            if (isNew) await KeepSessionAsync(core);
         }
         catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException or System.Runtime.InteropServices.COMException) { /* pagina in cambiamento o app in chiusura */ }
+    }
+
+    /// <summary>I cookie di sessione sparirebbero alla chiusura: con una scadenza l'accesso resta finché l'utente non si disconnette.</summary>
+    private static async Task KeepSessionAsync(CoreWebView2 core)
+    {
+        foreach (var cookie in await core.CookieManager.GetCookiesAsync(ThingiverseSite.Home))
+        {
+            if (!cookie.IsSession || !ThingiverseSite.IsSessionCookie(cookie.Domain, cookie.Name)) continue;
+            cookie.Expires = DateTime.UtcNow.AddYears(1);
+            core.CookieManager.AddOrUpdateCookie(cookie);
+        }
+    }
+
+    private async void OnLogout(object sender, RoutedEventArgs e)
+    {
+        if (Core is not { } core || Model is not { } model) return;
+        var answer = MessageDialog.Ask("Disconnetti da Thingiverse", "Vuoi togliere l'accesso salvato in questa app? Puoi anche far dimenticare al browser dell'app le password memorizzate.", "Disconnetti", "Disconnetti e dimentica password");
+        if (answer is null) return;
+        try
+        {
+            var data = CoreWebView2BrowsingDataKinds.Cookies | CoreWebView2BrowsingDataKinds.AllDomStorage;
+            if (answer == false) data |= CoreWebView2BrowsingDataKinds.PasswordAutosave;
+            await core.Profile.ClearBrowsingDataAsync(data);
+            _isKept = false;
+            model.Read(SiteSession.SignedOut);
+            core.Navigate(ThingiverseSite.Home);
+            model.Status.Message = "Disconnesso da Thingiverse.";
+        }
+        catch (Exception x) when (x is InvalidOperationException or ObjectDisposedException or System.Runtime.InteropServices.COMException)
+        {
+            model.Status.ShowProblem($"Disconnessione non riuscita: {x.Message}");
+        }
     }
 
     private void OnNewWindow(object? sender, CoreWebView2NewWindowRequestedEventArgs e)

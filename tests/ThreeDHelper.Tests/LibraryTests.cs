@@ -2,6 +2,7 @@ using ThreeDHelper.Core.Library;
 using ThreeDHelper.Infrastructure.Library;
 using ThreeDHelper.Infrastructure.Previews;
 using ThreeDHelper.Infrastructure.Reorganize;
+using ThreeDHelper.Infrastructure.Slicers;
 
 namespace ThreeDHelper.Tests;
 
@@ -22,15 +23,55 @@ public class LibraryTests
     [InlineData("___", "Senza nome", null)]
     public void Names_are_cleaned(string raw, string name, long? id) => Assert.Equal(new ParsedName(name, id), NameNormalizer.ParseFolder(raw));
 
+    [Theory]
+    [InlineData("Vase - Pen Holder 80MM", "vase_pen_holder_80mm")]
+    [InlineData("Shopping cart 1 euro € moneta (v2)", "shopping_cart_1_euro_moneta_v2")]
+    [InlineData("LEDTeaLight", "led_tea_light")]
+    [InlineData("BTicino iPhone STLs", "bticino_iphone_stls")]
+    [InlineData("Giochi di società", "giochi_di_societa")]
+    [InlineData("Grandma's lamp", "grandmas_lamp")]
+    [InlineData("дом 1", "дом_1")]
+    [InlineData("CON", "_con")]
+    [InlineData("#?!", "senza_nome")]
+    public void Names_on_disk_are_snake_case(string raw, string name)
+    {
+        Assert.Equal(name, NameNormalizer.Snake(raw));
+        Assert.Equal(name, NameNormalizer.Snake(name)); // un secondo riordino non cambia nulla
+    }
+
+    [Fact]
+    public void Category_titles_survive_the_folder_name()
+    {
+        Assert.Equal(@"Stampa 3D\Test di stampa", CategoryCatalog.TitleOf(@"stampa_3d\test_di_stampa"));
+        Assert.Equal(@"Giochi\Giochi di società", CategoryCatalog.TitleOf(@"giochi\giochi_di_societa"));
+        Assert.Equal("Placche elettriche", CategoryCatalog.TitleOf("placche_elettriche"));
+        Assert.Equal(@"Casa\Le mie", CategoryCatalog.TitleOf(@"casa\le_mie"));
+        Assert.True(CategoryCatalog.Contains(@"Stampa 3D\Altro"));
+    }
+
+    [Theory]
+    [InlineData("https://www.thingiverse.com/thing:42", "42")]
+    [InlineData("http://thingiverse.com/thing:42/files", "42")]
+    [InlineData("https://www.printables.com/model/42", null)]
+    [InlineData(null, null)]
+    public void Thing_code_comes_from_the_source(string? url, string? code) => Assert.Equal(code, new ProjectMetadata { SourceUrl = url }.ThingCode);
+
+    [Fact]
+    public void Old_readme_format_is_read()
+    {
+        var m = ReadmeParser.Apply(new(), "  ::\r\nhttp://www.thingiverse.com/thing:3153460\r\nAll Letters A-Z by xSeeZx is licensed under the Creative Commons - Attribution license.\r\nhttp://x");
+        Assert.Equal(("3153460", "xSeeZx", "Creative Commons - Attribution", true), (m.ThingCode, m.Author, m.License, m.SourceConfirmed));
+    }
+
     [Fact]
     public void Long_names_are_limited() => Assert.True(NameNormalizer.Clean(new string('a', 300)).Length <= NameNormalizer.MaxLength);
 
     [Theory]
-    [InlineData("Soap Dispenser", @"Casa\Bagno")]
-    [InlineData("USB Cord Storage", @"Gadget\Computer")]
+    [InlineData("Soap Dispenser", @"casa\bagno")]
+    [InlineData("USB Cord Storage", @"gadget\computer")]
     [InlineData("Christmas star", "natale")]
     [InlineData("Baby vase", "vasi")]
-    [InlineData("Qwerty", "Altro")]
+    [InlineData("Qwerty", "altro")]
     public void Categories_are_suggested(string name, string expected) =>
         Assert.Equal(expected, CategorySuggester.Suggest(name, name.StartsWith("Baby") ? ["vasi"] : [], ["vasi", "natale"]));
 
@@ -85,25 +126,25 @@ public class LibraryTests
     }
 
     [Theory]
-    [InlineData("Toothbrush holder and soap dispenser", @"Casa\Bagno")]
-    [InlineData("Spiral Vase - Wave decor", @"Casa\Decorazioni")]
-    [InlineData("Paper Towel Holder", @"Casa\Cucina")]
-    [InlineData("Vase mode Christmas tree baubles", @"Casa\Decorazioni")]
-    [InlineData("Zip Tie Storage", @"Utensili\Utensili a mano")]
-    [InlineData("Stackable Box V4", @"Casa\Contenitori")]
-    [InlineData("BTicino Magic 503", @"Casa\Articoli per la casa")]
-    [InlineData("Coin Organizer", @"Arte\Monete e distintivi")]
-    [InlineData("Lid holder for pots and pans", @"Casa\Cucina")]
-    [InlineData("Geometric Pot", @"Casa\Giardino")]
-    [InlineData("Stackable Box 80x64mm (Vase Mode)", @"Casa\Contenitori")]
-    [InlineData("Low poly cat", @"Modelli\Animali")]
+    [InlineData("Toothbrush holder and soap dispenser", @"casa\bagno")]
+    [InlineData("Spiral Vase - Wave decor", @"casa\decorazioni")]
+    [InlineData("Paper Towel Holder", @"casa\cucina")]
+    [InlineData("Vase mode Christmas tree baubles", @"casa\decorazioni")]
+    [InlineData("Zip Tie Storage", @"utensili\utensili_a_mano")]
+    [InlineData("Stackable Box V4", @"casa\contenitori")]
+    [InlineData("BTicino Magic 503", @"casa\articoli_per_la_casa")]
+    [InlineData("Coin Organizer", @"arte\monete_e_distintivi")]
+    [InlineData("Lid holder for pots and pans", @"casa\cucina")]
+    [InlineData("Geometric Pot", @"casa\giardino")]
+    [InlineData("Stackable Box 80x64mm (Vase Mode)", @"casa\contenitori")]
+    [InlineData("Low poly cat", @"modelli\animali")]
     public void Default_scheme_is_suggested(string name, string expected) => Assert.Equal(expected, CategorySuggester.Suggest(name, [], []));
 
     [Fact]
     public void File_names_help_only_when_the_name_says_nothing()
     {
-        Assert.Equal(@"Casa\Decorazioni", CategorySuggester.Suggest("#300", [], [], ["VaseV300"]));
-        Assert.Equal(@"Casa\Cucina", CategorySuggester.Suggest("Spoon", [], [], ["VaseV300"]));
+        Assert.Equal(@"casa\decorazioni", CategorySuggester.Suggest("#300", [], [], ["VaseV300"]));
+        Assert.Equal(@"casa\cucina", CategorySuggester.Suggest("Spoon", [], [], ["VaseV300"]));
         Assert.Equal("vasi", CategorySuggester.Suggest("Nice vases", ["vasi"], ["vasi"]));
     }
 
@@ -111,7 +152,7 @@ public class LibraryTests
     public void Every_suggestion_belongs_to_the_catalog()
     {
         Assert.Equal(CategoryCatalog.All.Count, CategoryCatalog.All.Select(c => c.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count());
-        Assert.All(CategoryCatalog.All, c => Assert.Equal(c.Path, NameNormalizer.CleanCategory(c.Path)));
+        Assert.All(CategoryCatalog.All, c => Assert.Equal(c.Path, NameNormalizer.SnakePath(c.Title)));
         foreach (var former in new[] { "Bagno", "Bambini", "Casa", "Contenitori", "Cucina", "Elettronica", "Lampade", "Monete", "Stampante e utensili", "Vasi" })
             foreach (var name in new[] { "Qwerty", "Baby rattle", "USB hub", "Printer spool", "Door hook", "Screwdriver" })
                 Assert.True(CategoryCatalog.IsFixed(CategorySuggester.Convert(Of(name, former))!), former + name);
@@ -127,20 +168,20 @@ public class LibraryTests
         Assert.Null(CategorySuggester.Convert(Of("Vase", "Le mie cose")));
         Assert.Null(CategorySuggester.Convert(Of("Vase", @"Casa\Cucina")));
         Assert.Null(CategorySuggester.Convert(Of("Qwerty", "Altro")));
-        Assert.Equal(@"Casa\Decorazioni", CategorySuggester.Convert(Of("Cat cup", "Vasi")));
+        Assert.Equal(@"casa\decorazioni", CategorySuggester.Convert(Of("Cat cup", "Vasi")));
     }
 
     [Fact]
     public void Category_folders_are_added_renamed_and_removed_without_losing_projects()
     {
         using var temp = new TempFolder();
-        Assert.Equal(@"Mie\Sotto", CategoryFolders.Create(temp.Library, " Mie / Sotto "));
+        Assert.Equal(@"mie\sotto", CategoryFolders.Create(temp.Library, " Mie / Sotto "));
         temp.AddModel(@"Mie\Sotto\robot\files\a.stl");
         temp.AddText(@"Mie\Sotto\robot\images\a.jpg");
         MetadataStore.Write(Path.Combine(temp.Library, @"Mie\Sotto\robot"), new ProjectMetadata { Name = "robot", Category = @"Mie\Sotto", Notes = "n" });
         CategoryFolders.Create(temp.Library, "Vuota");
         var scan = LibraryScanner.Scan(temp.Library);
-        Assert.Equal(["Mie", @"Mie\Sotto", "Vuota"], scan.Folders.Order());
+        Assert.Equal(["mie", @"mie\sotto", "vuota"], scan.Folders.Order());
         Assert.Throws<IOException>(() => CategoryFolders.Create(temp.Library, @"Mie\Sotto\robot\x"));
         Assert.Throws<IOException>(() => CategoryFolders.Remove(temp.Library, "Mie"));
         Assert.Throws<IOException>(() => CategoryFolders.Rename(temp.Library, "Mie", "Vuota", scan.Projects));
@@ -148,7 +189,7 @@ public class LibraryTests
         Assert.Throws<ArgumentException>(() => CategoryFolders.Remove(temp.Library, ""));
         CategoryFolders.Rename(temp.Library, "Mie", "Nuove", scan.Projects);
         var moved = Assert.Single(LibraryScanner.Scan(temp.Library).Projects);
-        Assert.Equal((@"Nuove\Sotto\robot", @"Nuove\Sotto", "n", 2), (moved.RelativePath, moved.Category, moved.Metadata.Notes, moved.Files.Count));
+        Assert.Equal((@"nuove\sotto\robot", @"nuove\Sotto", "n", 2), (moved.RelativePath, moved.Category, moved.Metadata.Notes, moved.Files.Count));
         CategoryFolders.Remove(temp.Library, "Vuota");
         Assert.False(Directory.Exists(Path.Combine(temp.Library, "Vuota")));
     }
@@ -236,9 +277,9 @@ public class ReorganizeTests
         var before = TempFolder.Snapshot(temp.Library);
         var targets = Plan(temp).Select(p => p.Target).Order().ToArray();
         Assert.Equal(before, TempFolder.Snapshot(temp.Library));
-        Assert.Contains(@"cucina\Paper Towel Holder", targets);
-        Assert.Contains(@"cucina\Paper Towel Holder (2)", targets);
-        Assert.Contains(@"cucina\Varie", targets);
+        Assert.Contains(@"cucina\paper_towel_holder", targets);
+        Assert.Contains(@"cucina\paper_towel_holder_2", targets);
+        Assert.Contains(@"cucina\varie", targets);
     }
 
     [Fact]
@@ -253,8 +294,8 @@ public class ReorganizeTests
         var result = reorganizer.Apply(temp.Library, Plan(temp));
         Assert.Empty(result.Failures);
         Assert.True(File.Exists(Path.Combine(temp.Library, @"cucina\da importare.zip")));
-        Assert.True(File.Exists(Path.Combine(temp.Library, @"cucina\Paper Towel Holder\files\a b.stl")));
-        Assert.Equal("mie note", MetadataStore.TryRead(Path.Combine(temp.Library, @"cucina\Paper Towel Holder"))!.Notes);
+        Assert.True(File.Exists(Path.Combine(temp.Library, @"cucina\paper_towel_holder\files\a_b.stl")));
+        Assert.Equal("mie note", MetadataStore.TryRead(Path.Combine(temp.Library, @"cucina\paper_towel_holder"))!.Notes);
         Assert.Empty(Plan(temp)); // un secondo riordino non propone nulla
 
         Assert.Empty(reorganizer.UndoLast(temp.Library));
@@ -269,17 +310,17 @@ public class ReorganizeTests
     public void A_locked_file_rolls_back_only_its_project()
     {
         using var temp = new TempFolder();
-        temp.AddModel(@"cucina\uno_x\a.stl");
-        var locked = temp.AddModel(@"cucina\due_x\b.stl");
-        temp.AddModel(@"cucina\due_x\a.stl");
+        temp.AddModel(@"cucina\Uno X\a.stl");
+        var locked = temp.AddModel(@"cucina\Due X\b.stl");
+        temp.AddModel(@"cucina\Due X\a.stl");
         ReorganizeResult result;
         using (File.Open(locked, FileMode.Open, FileAccess.Read, FileShare.None))
             result = new Reorganizer(temp.Paths).Apply(temp.Library, Plan(temp));
         Assert.Equal(1, result.Completed);
         Assert.Single(result.Failures);
-        Assert.Equal(2, Directory.GetFiles(Path.Combine(temp.Library, @"cucina\due_x")).Length);
-        Assert.False(Directory.Exists(Path.Combine(temp.Library, @"cucina\due x")));
-        Assert.True(File.Exists(Path.Combine(temp.Library, @"cucina\uno x\files\a.stl")));
+        Assert.Equal(2, Directory.GetFiles(Path.Combine(temp.Library, @"cucina\Due X")).Length);
+        Assert.False(Directory.Exists(Path.Combine(temp.Library, @"cucina\due_x")));
+        Assert.True(File.Exists(Path.Combine(temp.Library, @"cucina\uno_x\files\a.stl")));
     }
 
     [Fact]
@@ -301,12 +342,67 @@ public class ReorganizeTests
     public void Undo_keeps_metadata_edited_after_the_reorganization()
     {
         using var temp = new TempFolder();
-        temp.AddModel(@"cucina\uno_x\a.stl");
+        temp.AddModel(@"cucina\Uno X\a.stl");
         var reorganizer = new Reorganizer(temp.Paths);
         reorganizer.Apply(temp.Library, Plan(temp));
-        MetadataStore.Write(Path.Combine(temp.Library, @"cucina\uno x"), new ProjectMetadata { Notes = "nuove" });
+        MetadataStore.Write(Path.Combine(temp.Library, @"cucina\uno_x"), new ProjectMetadata { Notes = "nuove" });
         Assert.Empty(reorganizer.UndoLast(temp.Library));
-        Assert.Equal("nuove", MetadataStore.TryRead(Path.Combine(temp.Library, @"cucina\uno_x"))!.Notes);
-        Assert.False(Directory.Exists(Path.Combine(temp.Library, @"cucina\uno x")));
+        Assert.Equal("nuove", MetadataStore.TryRead(Path.Combine(temp.Library, @"cucina\Uno X"))!.Notes);
+        Assert.False(Directory.Exists(Path.Combine(temp.Library, @"cucina\uno_x")));
+    }
+
+    [Fact]
+    public void Case_only_changes_reach_the_disk_and_can_be_undone()
+    {
+        using var temp = new TempFolder();
+        temp.AddModel(@"Vasi\Planter\files\Sole\A.STL");
+        temp.AddModel(@"Vasi\Cloth Vase\files\b.stl");
+        MetadataStore.Write(Path.Combine(temp.Library, @"Vasi\Planter"), new ProjectMetadata { Name = "Planter" });
+        var before = Names(temp);
+        var reorganizer = new Reorganizer(temp.Paths);
+        Assert.Empty(reorganizer.Apply(temp.Library, Plan(temp)).Failures);
+        Assert.All(Names(temp), n => Assert.Equal(n.ToLowerInvariant(), n));
+        Assert.Contains(@"vasi\planter\files\sole\a.stl", Names(temp));
+        Assert.Equal(["Cloth Vase", "Planter"], LibraryScanner.Scan(temp.Library).Projects.Select(p => p.Name).Order()); // il titolo resta leggibile
+        Assert.Empty(Plan(temp));
+        Assert.Empty(reorganizer.UndoLast(temp.Library));
+        Assert.Equal(before, Names(temp));
+
+        static string[] Names(TempFolder t) => [.. Directory.EnumerateFileSystemEntries(t.Library, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(t.Library, f)).Order(StringComparer.Ordinal)];
+    }
+
+    [Fact]
+    public void Names_that_become_equal_do_not_overwrite_each_other()
+    {
+        using var temp = new TempFolder();
+        foreach (var name in new[] { "A-B.stl", "a b.stl", "a_b.stl", "A_B_2.stl" }) temp.AddModel($@"vasi\x\files\{name}");
+        Assert.Empty(new Reorganizer(temp.Paths).Apply(temp.Library, Plan(temp)).Failures);
+        Assert.Equal(["a_b.stl", "a_b_2.stl", "a_b_3.stl", "a_b_4.stl"], Directory.GetFiles(Path.Combine(temp.Library, @"vasi\x\files")).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Empty(Plan(temp));
+    }
+
+    [Fact]
+    public void Files_that_refer_to_each_other_keep_their_names()
+    {
+        using var temp = new TempFolder();
+        foreach (var name in new[] { @"files\My Model.obj", @"files\My Model.mtl", @"files\My Skin.png", @"images\My Photo.png" }) temp.AddText($@"vasi\x\{name}");
+        Assert.Empty(new Reorganizer(temp.Paths).Apply(temp.Library, Plan(temp)).Failures);
+        Assert.True(File.Exists(Path.Combine(temp.Library, @"vasi\x\images\my_photo.png")));
+        Assert.Equal(["My Model.mtl", "My Model.obj", "My Skin.png"], Directory.GetFiles(Path.Combine(temp.Library, @"vasi\x\files")).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    }
+}
+
+public class SlicerTests
+{
+    [Fact]
+    public void Installed_slicers_are_found_once()
+    {
+        using var temp = new TempFolder();
+        foreach (var path in new[] { @"UltiMaker Cura 5.14.1\UltiMaker-Cura.exe", @"UltiMaker Cura 5.9.0\UltiMaker-Cura.exe", @"Prusa3D\PrusaSlicer\prusa-slicer.exe", @"Giochi\Cura.exe" }) temp.AddText(path);
+        var elsewhere = Path.GetDirectoryName(temp.AddText(@"altrove\orca-slicer.exe"))!;
+        var found = SlicerFinder.Find([elsewhere, Path.Combine(temp.Library, "UltiMaker Cura 5.14.1"), @"Z:\non esiste"], [temp.Library, @"Z:\niente"]);
+        Assert.Equal(["OrcaSlicer", "PrusaSlicer", "UltiMaker Cura 5.9.0", "UltiMaker Cura 5.14.1"], found.Select(f => f.Title).OrderBy(t => t.Length));
+        Assert.Empty(SlicerFinder.Find([], []));
+        Assert.All(SlicerFinder.Known.Where(k => k.Download is not null), k => Assert.StartsWith("https://", k.Download));
     }
 }

@@ -35,7 +35,7 @@
             <TabItem Header="Riordina"><v:ReorganizeView DataContext="{Binding Reorganize}" /></TabItem>
             <TabItem Header="Impostazioni"><v:SettingsView DataContext="{Binding Settings}" /></TabItem>
         </TabControl>
-        <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,10,0" Padding="10,3" Click="OnBadge" ToolTip="{Binding Online.SessionHint}" AutomationProperties.Name="{Binding Online.SessionText}">
+        <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,10,0" Padding="10,3" Click="OnBadge" ToolTip="{Binding Online.SessionHint}" AutomationProperties.Name="{Binding Online.SessionName}">
             <StackPanel Orientation="Horizontal">
                 <Ellipse Width="9" Height="9" Margin="0,1,7,0" VerticalAlignment="Center">
                     <Ellipse.Style>
@@ -49,7 +49,7 @@
                         </Style>
                     </Ellipse.Style>
                 </Ellipse>
-                <TextBlock Text="{Binding Online.SessionText}" FontSize="12" />
+                <TextBlock Text="Thingiverse" FontSize="12" />
             </StackPanel>
         </Button>
         </Grid>

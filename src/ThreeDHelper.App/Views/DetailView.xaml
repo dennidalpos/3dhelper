@@ -93,7 +93,7 @@
         <GridSplitter Grid.Row="2" Style="{StaticResource Splitter}" Width="Auto" Height="8" ResizeDirection="Rows" AutomationProperties.Name="Altezza del visore" />
 
         <TabControl Grid.Row="3">
-            <TabItem Header="Progetto">
+            <TabItem Header="Scheda">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Bottom" Margin="8,6,8,0">
                         <Button DockPanel.Dock="Left" Content="Salva dati" Command="{Binding SaveCommand}" />
@@ -106,21 +106,19 @@
                             <c:Field Header="Categoria (usa \ per le sottocategorie)">
                                 <ComboBox IsEditable="True" ItemsSource="{Binding Categories, Mode=OneTime}" Text="{Binding Category, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Categoria" />
                             </c:Field>
-                            <c:Field Header="Tag, separati da virgole"><TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" /></c:Field>
-                            <c:Field Header="Origine">
+                            <c:Field Header="Codice Thingiverse">
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Right" Content="Apri" Command="{Binding OpenSourceCommand}" Margin="8,0,0,0" ToolTip="Apre la pagina nel browser" />
-                                    <TextBox Text="{Binding SourceUrl, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Origine" />
+                                    <Button DockPanel.Dock="Right" Content="Apri" Command="{Binding OpenSourceCommand}" Margin="8,0,0,0" ToolTip="Apre la pagina del progetto nel browser" />
+                                    <TextBox Text="{Binding Code, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Codice Thingiverse" ToolTip="Solo il numero. Per i progetti di altri siti scrivi l'indirizzo completo." />
                                 </DockPanel>
                             </c:Field>
-                            <TextBlock Text="Origine dedotta dal nome della cartella: salva per confermarla." Style="{StaticResource Secondary}" TextWrapping="Wrap"
+                            <TextBlock Text="Codice dedotto dal nome della cartella: salva per confermarlo." Style="{StaticResource Secondary}" TextWrapping="Wrap"
                                        Visibility="{Binding IsSourceGuessed, Converter={StaticResource BoolToVisible}}" />
                             <UniformGrid Columns="2">
                                 <c:Field Header="Autore" Margin="0,8,4,0"><TextBox Text="{Binding Author, UpdateSourceTrigger=PropertyChanged}" /></c:Field>
                                 <c:Field Header="Licenza" Margin="4,8,0,0"><TextBox Text="{Binding License, UpdateSourceTrigger=PropertyChanged}" /></c:Field>
                             </UniformGrid>
                             <c:Field Header="Note"><TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" /></c:Field>
-                            <CheckBox Content="Includi anche i progetti salvati nelle sottocartelle" IsChecked="{Binding IncludeSubfolders}" Margin="0,8,0,0" />
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>

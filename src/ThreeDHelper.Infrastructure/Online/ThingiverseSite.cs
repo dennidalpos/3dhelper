@@ -18,6 +18,10 @@ public static partial class ThingiverseSite
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps
         && (uri.Host.Equals("thingiverse.com", StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith(".thingiverse.com", StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>Cookie del sito da conservare tra un avvio e l'altro. Quelli del controllo anti-bot seguono le loro regole.</summary>
+    public static bool IsSessionCookie(string domain, string name) =>
+        IsSite("https://" + domain.TrimStart('.')) && !name.StartsWith("cf_", StringComparison.OrdinalIgnoreCase) && !name.StartsWith("_cf", StringComparison.OrdinalIgnoreCase) && !name.StartsWith("__cf", StringComparison.OrdinalIgnoreCase);
+
     public static string SearchUrl(string query, int? category = null)
     {
         var parts = new List<string>();

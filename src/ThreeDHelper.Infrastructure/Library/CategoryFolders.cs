@@ -40,7 +40,9 @@ public static class CategoryFolders
     /// <summary>Toglie una categoria solo se non contiene file: i progetti non si eliminano mai da qui.</summary>
     public static void Remove(string root, string category)
     {
-        var path = Path.Combine(root, Clean(category));
+        // Il nome può precedere lo snake_case: si usa la cartella com'è, purché resti dentro la libreria.
+        var path = Path.GetFullPath(Path.Combine(root, category));
+        if (string.IsNullOrWhiteSpace(category) || !path.StartsWith(Path.GetFullPath(root).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Categoria non valida.");
         if (!Directory.Exists(path)) return;
         if (Directory.EnumerateFiles(path, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }).Any())
             throw new IOException($"«{category}» contiene ancora dei file: sposta prima i suoi progetti in un'altra categoria.");
@@ -51,5 +53,5 @@ public static class CategoryFolders
         path.Equals(category, StringComparison.OrdinalIgnoreCase) || path.StartsWith(category + "\\", StringComparison.OrdinalIgnoreCase);
 
     private static string Clean(string category) =>
-        NameNormalizer.CleanCategory(category) is { Length: > 0 } clean ? clean : throw new ArgumentException("Scrivi il nome della categoria.");
+        NameNormalizer.SnakePath(category) is { Length: > 0 } clean ? clean : throw new ArgumentException("Scrivi il nome della categoria.");
 }

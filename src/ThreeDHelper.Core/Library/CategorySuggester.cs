@@ -4,7 +4,7 @@ namespace ThreeDHelper.Core.Library;
 
 public static partial class CategorySuggester
 {
-    public const string Fallback = "Altro";
+    public const string Fallback = "altro";
     private const string Supplies = @"Casa\Articoli per la casa";
 
     // L'ordine conta: vince la prima regola con una parola in comune. Le categorie più specifiche vengono prima.
@@ -60,11 +60,11 @@ public static partial class CategorySuggester
     // Equivalenti delle categorie usate fino alla 0.2, quando le parole del progetto non dicono di più.
     private static readonly Dictionary<string, string> Former = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["Bagno"] = @"Casa\Bagno", ["Bambini"] = "Giochi", ["Casa"] = Supplies, ["Contenitori"] = @"Casa\Contenitori", ["Cucina"] = @"Casa\Cucina",
-        ["Elettronica"] = @"Hobby\Elettronica", ["Lampade"] = @"Casa\Decorazioni", ["Monete"] = @"Arte\Monete e distintivi", ["Stampante e utensili"] = "Utensili", ["Vasi"] = @"Casa\Decorazioni",
+        ["bagno"] = @"Casa\Bagno", ["bambini"] = "Giochi", ["casa"] = Supplies, ["contenitori"] = @"Casa\Contenitori", ["cucina"] = @"Casa\Cucina",
+        ["elettronica"] = @"Hobby\Elettronica", ["lampade"] = @"Casa\Decorazioni", ["monete"] = @"Arte\Monete e distintivi", ["stampante_e_utensili"] = "Utensili", ["vasi"] = @"Casa\Decorazioni",
     };
     // Categorie che raccolgono cose diverse: qui contano prima le parole del progetto.
-    private static readonly HashSet<string> Mixed = new(StringComparer.OrdinalIgnoreCase) { "Bambini", "Casa", "Elettronica", "Stampante e utensili", Fallback };
+    private static readonly HashSet<string> Mixed = new(StringComparer.OrdinalIgnoreCase) { "bambini", "casa", "elettronica", "stampante_e_utensili", Fallback };
 
     // Separa "VaseV300" in "Vase V 300" e "1-baseFine" in "1 base Fine".
     [GeneratedRegex(@"\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+")] private static partial Regex Words();
@@ -72,21 +72,22 @@ public static partial class CategorySuggester
     [GeneratedRegex(@"\b(vase|spiral)[ _-]mode\b", RegexOptions.IgnoreCase)] private static partial Regex PrintMode();
 
     /// <summary>Preferisce una categoria personale nominata dal progetto, poi la struttura di Thingiverse, infine "Altro".</summary>
+    /// <returns>Percorso della categoria in snake_case.</returns>
     /// <param name="fileNames">Nomi dei modelli, usati solo se nome e tag non bastano.</param>
     public static string Suggest(string name, IEnumerable<string> tags, IEnumerable<string> existing, IEnumerable<string>? fileNames = null)
     {
-        var used = existing.Order(StringComparer.OrdinalIgnoreCase).ToList();
+        var used = existing.Select(NameNormalizer.SnakePath).Distinct().Order(StringComparer.Ordinal).ToList();
         return Match(tags.Append(name), used) ?? Match(fileNames ?? [], used) ?? Fallback;
     }
 
     /// <summary>Categoria di Thingiverse equivalente a quella attuale; null se il progetto sta già bene dov'è, per esempio in una categoria solo dell'utente.</summary>
     public static string? Convert(Project project)
     {
-        var current = project.Category;
+        var current = NameNormalizer.SnakePath(project.Category);
         var isFallback = current.Equals(Fallback, StringComparison.OrdinalIgnoreCase);
         if (project.IsLoose || (!Former.ContainsKey(current) && !isFallback)) return null;
         var found = Mixed.Contains(current) ? Match(project.Metadata.Tags.Append(project.Name), []) ?? Match(project.Models.Select(m => Path.GetFileNameWithoutExtension(m.RelativePath)), []) : null;
-        var target = found ?? (isFallback ? Fallback : Former[current]);
+        var target = found ?? (isFallback ? Fallback : NameNormalizer.SnakePath(Former[current]));
         return target.Equals(current, StringComparison.OrdinalIgnoreCase) ? null : target;
     }
 
@@ -101,12 +102,11 @@ public static partial class CategorySuggester
             words.UnionWith(Words().Matches(text).Select(m => m.Value));
         }
         foreach (var category in existing)
-            if (!CategoryCatalog.Contains(category) && category.Split('\\')[^1].Split(' ').All(words.Contains))
+            if (!CategoryCatalog.Contains(category) && category.Split('\\')[^1].Split('_').All(words.Contains))
                 return category;
         foreach (var (category, personal, keys) in Rules)
             if (keys.Any(k => words.Contains(k) || words.Contains(k + "s") || words.Contains(k + "es")))
-                // Una sola grafia per categoria: su Windows "natale" e "Natale" sono la stessa cartella.
-                return existing.FirstOrDefault(c => c.Equals(personal, StringComparison.OrdinalIgnoreCase)) ?? category;
+                return personal is not null && existing.Contains(NameNormalizer.Snake(personal)) ? NameNormalizer.Snake(personal) : NameNormalizer.SnakePath(category);
         return null;
     }
 }

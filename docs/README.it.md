@@ -8,7 +8,7 @@ App per Windows che organizza la cartella dei progetti per stampa 3D: indicizza,
 
 ## Cosa fa
 
-- **Libreria:** albero con le tue categorie e quelle di Thingiverse, miniature di grandezza regolabile, ricerca per nome, tag, autore, note o file. Ogni progetto mostra l'autore, così quelli con lo stesso nome restano distinti. La lettura non modifica i progetti.
+- **Libreria:** albero con le tue categorie e quelle di Thingiverse, miniature di grandezza regolabile, ricerca per nome, autore, codice Thingiverse, note o file. La lettura non modifica i progetti.
 - **Varianti e foto:** modelli e foto del progetto stanno nella stessa striscia. Un clic apre il modello nel viewer 3D o la foto in grande. Anche i file di testo si aprono nell'app.
 - **Anteprime:** quattro viste per ogni STL, 3MF e OBJ, create in background.
 - **Nuovi download:** scegli le cartelle da analizzare. Quando lì o nella libreria arriva uno ZIP, un modello o una cartella di progetto, l'app propone la categoria. Importa solo dopo la tua conferma. Se il progetto c'è già, aggiunge solo i file mancanti.
@@ -16,27 +16,31 @@ App per Windows che organizza la cartella dei progetti per stampa 3D: indicizza,
 - **Riordino:** mostra dove andrà ogni file, applica solo ciò che confermi e si può annullare. Può anche proporre la categoria Thingiverse dei progetti esistenti.
 - **Categorie:** quelle personali si creano, si rinominano e, se vuote, si tolgono dall'app.
 - **Importazione manuale:** ZIP, modelli e cartelle, anche per trascinamento.
-- **Modifica STL:** rotazione, scala, pollici/mm, appoggio sul piano e centratura, sempre in una nuova copia `nome modificato.stl`.
+- **Modifica STL:** rotazione, scala, pollici/mm, appoggio sul piano e centratura, sempre in una nuova copia `nome_modificato.stl`.
 
 ### Non ancora pubblicato
 
-Queste novità sono in `main` e usciranno con la 0.4.0. L'immagine in alto le mostra già:
+Queste novità sono in `main` e usciranno con la 0.4.0. L'immagine in alto mostra il nuovo viewer, ma non ancora le nuove card:
 
 - Se cambi progetto, chiudi l'app o avvii un riordino con modifiche non salvate, l'app chiede se salvarle.
 - **Preferito** si salva appena lo premi. Per gli altri dati del progetto serve ancora **Salva dati**.
 - Nelle finestre piccole il modulo del progetto resta visibile sotto il viewer 3D. Il divisore tra i due si trascina per ripartire lo spazio.
 - Il viewer 3D è nuovo: i modelli grandi si aprono prima e usano molta meno memoria. Il tasto destro ruota, quello centrale o Maiusc+destro sposta, la rotella ingrandisce e un clic sul cubo cambia vista. Funzionano anche frecce, +, − e Home.
+- **Card:** ogni progetto mostra anteprima, nome del file, autore, numero di modelli e codice Thingiverse. La **Scheda** contiene solo titolo, categoria, autore, codice, licenza e note. I tag già salvati restano e si trovano con la ricerca, ma non si modificano più dall'app.
+- **Nomi dei file:** **Riordina** e le nuove importazioni usano lo `snake_case` per file, progetti e categorie. Il titolo leggibile resta nella scheda. Gli OBJ con materiali, e gli script SCAD quando un progetto ne ha più di uno, conservano il nome perché possono richiamarsi tra loro.
+- **Slicer:** l'app trova gli slicer installati e la prima volta che apri un modello chiede quale usare. Se non ce ne sono, scegli un programma o apri la pagina ufficiale di uno dei più diffusi.
+- **Accesso a Thingiverse:** il browser dell'app può ricordare la password e l'accesso resta finché non scegli **Disconnetti**. L'app non può leggere le password salvate in Chrome, Edge o altri browser: si accede una volta. Il badge è un puntino: verde connesso, giallo non connesso, rosso verifica da completare, grigio non ancora noto.
 - Ricerca senza risultati, libreria vuota e azioni non disponibili sono più chiare.
 
-Le categorie di Thingiverse, in italiano e su due livelli, sono in `CategoryCatalog.cs`; le regole che le scelgono sono in `CategorySuggester.cs`. La scelta usa nome e tag, poi i nomi dei modelli. Le categorie personali restano.
+Le categorie di Thingiverse, in italiano e su due livelli, sono in `CategoryCatalog.cs`; le regole che le scelgono sono in `CategorySuggester.cs`. La scelta usa il nome e gli eventuali tag già salvati, poi i nomi dei modelli. Nel catalogo i nomi sono leggibili, le cartelle in `snake_case`. Le categorie personali restano.
 
 Struttura di un progetto riordinato:
 
 ```
-Categoria\Nome progetto\
+categoria\nome_progetto\
   files\   modelli        images\  foto
   docs\    testi          source\  CAD e G-code
-  .3dhelper\project.json  categoria, tag, origine, autore, licenza, note
+  .3dhelper\project.json  titolo, categoria, origine, autore, licenza, note
 ```
 
 ## Sviluppo
@@ -93,4 +97,4 @@ Dalla 0.2: gli ZIP non si estraggono più da soli e le categorie di prima restan
 - Uno ZIP contenuto in un altro ZIP non viene estratto: resta tra i file del progetto, in `source`.
 - Un'importazione non si annulla dalla scheda Riordina: elimina il progetto e, se serve, recupera lo ZIP dal Cestino.
 - L'annullamento di un riordino ritrova solo i file ancora nella libreria: quelli eliminati dopo vengono segnalati.
-- La categoria proposta dipende dalle parole di nome, tag e file, quindi può sbagliare: si corregge nella scheda Progetto, poi con Riordina.
+- La categoria proposta dipende dalle parole di nome e file, quindi può sbagliare: si corregge in Scheda, poi con Riordina.

@@ -101,7 +101,7 @@ public static class LibraryScanner
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* dato facoltativo */ }
             if (metadata.SourceUrl is null && parsed.ThingId is { } id)
-                metadata = metadata with { SourceUrl = $"https://www.thingiverse.com/thing:{id}" };
+                metadata = metadata with { SourceUrl = ProjectMetadata.ThingAddress($"{id}") };
         }
         var name = metadata.Name ?? (relative.Length == 0 ? "File sciolti" : isLoose ? "Varie" : parsed.Name);
         var category = metadata.Category ?? (isLoose ? relative : Path.GetDirectoryName(relative) ?? "");

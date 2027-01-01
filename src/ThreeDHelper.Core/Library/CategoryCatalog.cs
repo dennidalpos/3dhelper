@@ -1,8 +1,12 @@
 namespace ThreeDHelper.Core.Library;
 
 /// <param name="Original">Nome usato da Thingiverse.</param>
-/// <param name="Path">Nome della cartella, con la sottocategoria dopo la barra: "Casa\Cucina".</param>
-public sealed record CatalogCategory(string Original, string Path, int? SiteId = null);
+/// <param name="Title">Nome da mostrare, con la sottocategoria dopo la barra: "Casa\Cucina".</param>
+public sealed record CatalogCategory(string Original, string Title, int? SiteId = null)
+{
+    /// <summary>Cartella in snake_case: "casa\cucina".</summary>
+    public string Path { get; } = NameNormalizer.SnakePath(Title);
+}
 
 /// <summary>Categorie di Thingiverse (rilevate dal sito il 2027-01-01) con i nomi italiani usati per le cartelle.</summary>
 public static class CategoryCatalog
@@ -35,12 +39,23 @@ public static class CategoryCatalog
     public static IReadOnlyList<CatalogCategory> All { get; } =
         [.. Source.SelectMany(s => s.Children.Select(c => new CatalogCategory(c.Original, $@"{s.Name}\{c.Name}")).Prepend(new CatalogCategory(s.Original, s.Name, s.Id)))];
 
-    private static readonly HashSet<string> Roots = new(Source.Select(s => s.Name), StringComparer.OrdinalIgnoreCase);
-    private static readonly HashSet<string> Paths = new(All.Select(c => c.Path), StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> Roots = new(Top.Select(c => c.Path), StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, string> Titles = All.ToDictionary(c => c.Path, c => c.Title, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Vero se la cartella appartiene alla struttura di Thingiverse; le altre sono categorie personali.</summary>
-    public static bool Contains(string category) => Roots.Contains(category.Split('\\')[0]);
+    public static bool Contains(string category) => Roots.Contains(NameNormalizer.SnakePath(category).Split('\\')[0]);
 
     /// <summary>Vero per le categorie fisse, che non si possono rinominare; le sottocartelle aggiunte dall'utente sì.</summary>
-    public static bool IsFixed(string category) => Paths.Contains(category);
+    public static bool IsFixed(string category) => Titles.ContainsKey(NameNormalizer.SnakePath(category));
+
+    /// <summary>Nome leggibile di una cartella di categoria: "stampa_3d\test_di_stampa" diventa "Stampa 3D\Test di stampa".</summary>
+    public static string TitleOf(string path)
+    {
+        if (path.Length == 0) return "";
+        if (Titles.TryGetValue(NameNormalizer.SnakePath(path), out var title)) return title;
+        var name = Path.GetFileName(path).Replace('_', ' ').Trim();
+        if (name.Length == 0) name = Path.GetFileName(path);
+        name = char.ToUpper(name[0]) + name[1..];
+        return Path.GetDirectoryName(path) is { Length: > 0 } parent ? $@"{TitleOf(parent)}\{name}" : name;
+    }
 }

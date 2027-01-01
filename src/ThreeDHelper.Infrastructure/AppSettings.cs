@@ -19,6 +19,8 @@ public sealed record AppSettings
     public double ModelSize { get; init; } = DefaultModelSize;
     /// <summary>Dopo una proposta confermata sposta gli originali nel Cestino.</summary>
     public bool RecycleOriginals { get; init; } = true;
+    /// <summary>Ultimo stato letto sul sito: il badge lo mostra prima che il browser parta.</summary>
+    public bool SiteSignedIn { get; init; }
     public WindowPlace? Window { get; init; }
 
     /// <summary>Impostazioni della 0.2, lette solo per passare a <see cref="WatchedFolders"/>.</summary>

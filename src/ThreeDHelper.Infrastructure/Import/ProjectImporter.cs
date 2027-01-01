@@ -82,7 +82,7 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
                 }
         }
         var parsed = NameNormalizer.ParseFolder(rawName);
-        var url = metadata.SourceUrl ?? (parsed.ThingId is { } id ? $"https://www.thingiverse.com/thing:{id}" : null);
+        var url = metadata.SourceUrl ?? (parsed.ThingId is { } id ? ProjectMetadata.ThingAddress($"{id}") : null);
         var name = NameNormalizer.Clean(metadata.Name ?? parsed.Name);
         var models = names.Where(n => FileKinds.Of(n) == FileKind.Model).ToList();
         var existing = url is null ? null : projects.FirstOrDefault(p => !p.IsLoose && url.Equals(p.Metadata.SourceUrl, StringComparison.OrdinalIgnoreCase));
@@ -228,20 +228,20 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
         var metadata = extra ?? MetadataStore.TryRead(content) ?? new ProjectMetadata();
         foreach (var file in files.Where(f => Path.GetFileName(f.RelativePath).ToUpperInvariant() is "README.TXT" or "LICENSE.TXT" && f.Size < 1 << 20))
             metadata = ReadmeParser.Apply(metadata, File.ReadAllText(Path.Combine(content, file.RelativePath)));
-        if (metadata.SourceUrl is null && parsed.ThingId is { } id) metadata = metadata with { SourceUrl = $"https://www.thingiverse.com/thing:{id}" };
+        if (metadata.SourceUrl is null && parsed.ThingId is { } id) metadata = metadata with { SourceUrl = ProjectMetadata.ThingAddress($"{id}") };
 
         var owner = mergeWith.FirstOrDefault(p => Directory.Exists(Path.Combine(root, p.RelativePath)) && !p.IsLoose
             && (always || (metadata.SourceUrl is { } url && url.Equals(p.Metadata.SourceUrl, StringComparison.OrdinalIgnoreCase))));
         if (owner is not null) return Merge(root, content, files, owner);
 
         var name = NameNormalizer.Clean(metadata.Name ?? parsed.Name);
-        var folder = NameNormalizer.CleanCategory(category ?? "");
+        var folder = NameNormalizer.SnakePath(category ?? "");
         if (folder.Length == 0) folder = CategorySuggester.Suggest(name, metadata.Tags, existing,
             files.Where(f => f.Kind == FileKind.Model).Select(f => Path.GetFileNameWithoutExtension(f.RelativePath)));
-        var wanted = Path.Combine(folder, name);
+        var wanted = Path.Combine(folder, NameNormalizer.Snake(name));
         var target = wanted;
         if (Taken(target) && NameNormalizer.WithAuthor(wanted, metadata.Author) is { } named) target = wanted = named;
-        for (var n = 2; Taken(target); n++) target = $"{wanted} ({n})";
+        for (var n = 2; Taken(target); n++) target = $"{wanted}_{n}";
 
         // Il progetto si compone nell'area temporanea e poi si sposta con una sola operazione.
         var assembled = Path.Combine(root, LibraryScanner.StagingFolder, Guid.NewGuid().ToString("N"));
@@ -254,7 +254,7 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
                 Directory.CreateDirectory(Path.GetDirectoryName(to)!);
                 File.Move(Path.Combine(content, move.From), to);
             }
-            metadata = metadata with { Name = Path.GetFileName(target), Category = folder };
+            metadata = metadata with { Name = name, Category = folder };
             MetadataStore.Write(assembled, metadata);
             Directory.CreateDirectory(Path.Combine(root, folder));
             Directory.Move(assembled, Path.Combine(root, target));
@@ -285,7 +285,7 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
         {
             var wanted = Path.Combine(target, Path.GetRelativePath("new", move.To));
             var to = wanted;
-            for (var n = 2; File.Exists(to); n++) to = Path.Combine(Path.GetDirectoryName(wanted)!, $"{Path.GetFileNameWithoutExtension(wanted)} ({n}){Path.GetExtension(wanted)}");
+            for (var n = 2; File.Exists(to); n++) to = Path.Combine(Path.GetDirectoryName(wanted)!, $"{Path.GetFileNameWithoutExtension(wanted)}_{n}{Path.GetExtension(wanted)}");
             Directory.CreateDirectory(Path.GetDirectoryName(to)!);
             File.Move(Path.Combine(content, move.From), to);
         }

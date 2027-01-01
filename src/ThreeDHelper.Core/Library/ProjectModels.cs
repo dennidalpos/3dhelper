@@ -1,8 +1,13 @@
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+
 namespace ThreeDHelper.Core.Library;
 
 /// <summary>Contenuto di .3dhelper\project.json: l'unica fonte dei dati inseriti dall'utente.</summary>
-public sealed record ProjectMetadata
+public sealed partial record ProjectMetadata
 {
+    [GeneratedRegex(@"^https?://(?:www\.)?thingiverse\.com/thing:(\d{1,12})(?:\D|$)", RegexOptions.IgnoreCase)] private static partial Regex ThingUrl();
+
     public int Version { get; init; } = 1;
     public string? Name { get; init; }
     public string? Category { get; init; }
@@ -16,6 +21,11 @@ public sealed record ProjectMetadata
     public string? Notes { get; init; }
     /// <summary>Vero se le sottocartelle fanno parte di questo progetto invece di essere progetti propri.</summary>
     public bool IncludeSubfolders { get; init; }
+
+    /// <summary>Codice del progetto su Thingiverse, ricavato dall'origine; null se viene da altrove.</summary>
+    [JsonIgnore] public string? ThingCode => SourceUrl is { } url && ThingUrl().Match(url) is { Success: true } m ? m.Groups[1].Value : null;
+
+    public static string ThingAddress(string code) => $"https://www.thingiverse.com/thing:{code}";
 }
 
 /// <param name="RelativePath">Percorso relativo alla cartella del progetto.</param>

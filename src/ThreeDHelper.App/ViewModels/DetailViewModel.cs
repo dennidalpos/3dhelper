@@ -43,7 +43,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     private readonly string _root;
     private readonly LibraryViewModel _library;
     private readonly PreviewService _previews;
-    private readonly SettingsStore _settings;
+    private readonly SlicerViewModel _slicer;
     private readonly StatusViewModel _status;
     private CancellationTokenSource _load = new();
     private readonly CancellationTokenSource _lifetime = new();
@@ -51,19 +51,17 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     private readonly bool _ready;
     private string _saved;
 
-    public DetailViewModel(string root, Project project, string? file, LibraryViewModel library, PreviewService previews, SettingsStore settings, StatusViewModel status)
+    public DetailViewModel(string root, Project project, string? file, LibraryViewModel library, PreviewService previews, SlicerViewModel slicer, StatusViewModel status)
     {
-        (_root, Project, _library, _previews, _settings, _status) = (root, project, library, previews, settings, status);
+        (_root, Project, _library, _previews, _slicer, _status) = (root, project, library, previews, slicer, status);
         var m = project.Metadata;
         Name = project.Name;
-        Category = project.Category;
-        Tags = string.Join(", ", m.Tags);
+        Category = CategoryCatalog.TitleOf(project.Category);
         Author = m.Author ?? "";
         License = m.License ?? "";
-        SourceUrl = m.SourceUrl ?? "";
+        Code = m.ThingCode ?? m.SourceUrl ?? "";
         Notes = m.Notes ?? "";
         Favorite = m.Favorite;
-        IncludeSubfolders = m.IncludeSubfolders;
         Models = [.. project.Models];
         Photos = [.. project.Files.Where(f => f.Kind == FileKind.Image)];
         Variants = [.. Models.Concat(Photos).Select(f => new VariantTile(f))];
@@ -89,14 +87,16 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     public IReadOnlyList<ProjectFile> OtherFiles => [.. Project.Files.Where(f => f.Kind != FileKind.Model)];
     public string OtherFilesLabel => $"Foto e file ({OtherFiles.Count})";
     public IReadOnlyList<string> Categories => _library.Categories;
-    public bool IsSourceGuessed => SourceUrl.Length > 0 && !Project.Metadata.SourceConfirmed && SourceUrl == Project.Metadata.SourceUrl;
+    public bool IsSourceGuessed => Code.Length > 0 && !Project.Metadata.SourceConfirmed && Address == Project.Metadata.SourceUrl;
+    /// <summary>Indirizzo del progetto: il codice basta per Thingiverse, per gli altri siti si conserva l'indirizzo scritto.</summary>
+    private string Address => Code.Trim() is { Length: > 0 } code && code.All(char.IsAsciiDigit) ? ProjectMetadata.ThingAddress(code) : Code.Trim();
     public IReadOnlyList<UnitChoice> Units { get; } =
     [
         new("Nessuna conversione", UnitConversion.None), new("Da pollici a mm", UnitConversion.InchesToMillimeters), new("Da mm a pollici", UnitConversion.MillimetersToInches),
     ];
 
     /// <summary>I campi che si salvano con il pulsante. Preferito si salva da solo.</summary>
-    private string Snapshot => string.Join('\0', Name, Category, Tags, Author, License, SourceUrl, Notes, IncludeSubfolders);
+    private string Snapshot => string.Join('\0', Name, Category, Author, License, Code, Notes);
     public bool IsDirty => Snapshot != _saved;
 
     /// <summary>La scheda riletta differisce solo per Preferito: ricaricarla farebbe perdere vista e modifiche al modello.</summary>
@@ -104,13 +104,11 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] public partial string Name { get; set; }
     [ObservableProperty] public partial string Category { get; set; }
-    [ObservableProperty] public partial string Tags { get; set; }
     [ObservableProperty] public partial string Author { get; set; }
     [ObservableProperty] public partial string License { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsSourceGuessed))] public partial string SourceUrl { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsSourceGuessed))] public partial string Code { get; set; }
     [ObservableProperty] public partial string Notes { get; set; }
     [ObservableProperty] public partial bool Favorite { get; set; }
-    [ObservableProperty] public partial bool IncludeSubfolders { get; set; }
 
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(OpenSlicerCommand))] public partial ProjectFile? SelectedFile { get; set; }
     [ObservableProperty] public partial ImageSource? Photo { get; set; }
@@ -134,7 +132,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         if (!_ready) return;
         switch (e.PropertyName)
         {
-            case nameof(Name) or nameof(Category) or nameof(Tags) or nameof(Author) or nameof(License) or nameof(SourceUrl) or nameof(Notes) or nameof(IncludeSubfolders):
+            case nameof(Name) or nameof(Category) or nameof(Author) or nameof(License) or nameof(Code) or nameof(Notes):
                 DirtyChanged();
                 break;
             case nameof(Favorite):
@@ -291,9 +289,9 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     {
         var (mesh, edit, file) = (Mesh!, CurrentEdit(), SelectedFile!);
         var path = Path.Combine(Folder, file.RelativePath);
-        var stem = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + " modificato");
+        var stem = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + "_modificato");
         var target = stem + ".stl";
-        for (var n = 2; File.Exists(target); n++) target = $"{stem} ({n}).stl";
+        for (var n = 2; File.Exists(target); n++) target = $"{stem}_{n}.stl";
         await Task.Run(() =>
         {
             var temp = target + ".tmp";
@@ -310,20 +308,18 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     private Task SaveAsync() => _status.RunAsync("Salvataggio…", async () =>
     {
         var saved = Snapshot;
-        var category = NameNormalizer.CleanCategory(Category ?? "");
-        var url = SourceUrl.Trim();
+        var category = NameNormalizer.SnakePath(Category ?? "");
+        var url = Address;
         var metadata = Project.Metadata with
         {
             Name = Name.Trim().Length == 0 || (Name == Project.Name && Project.Metadata.Name is null) ? Project.Metadata.Name : Name.Trim(),
-            Category = category.Equals(Project.Category, StringComparison.Ordinal) ? Project.Metadata.Category : category,
-            Tags = [.. Tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase)],
+            Category = category == NameNormalizer.SnakePath(Project.Category) ? Project.Metadata.Category : category,
             Author = Empty(Author),
             License = Empty(License),
             SourceUrl = Empty(url),
             SourceConfirmed = url.Length > 0,
             Notes = Empty(Notes),
             Favorite = Favorite,
-            IncludeSubfolders = IncludeSubfolders,
         };
         await Task.Run(() => MetadataStore.Write(Folder, metadata));
         _saved = saved;
@@ -340,7 +336,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void OpenSource()
     {
-        if (!Shell.OpenWeb(SourceUrl)) _status.ShowProblem("L'origine non è un indirizzo web valido.");
+        if (!Shell.OpenWeb(Address)) _status.ShowProblem("Scrivi il codice numerico di Thingiverse o un indirizzo web.");
     }
 
     /// <summary>Apre foto e testi in una finestra dell'app, gli altri file con il loro programma.</summary>
@@ -359,9 +355,9 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanOpenSlicer))]
     private Task OpenSlicerAsync() => _status.RunAsync("Apertura…", () =>
     {
-        if (SelectedFile is { } file)
+        if (SelectedFile is { } file && (_slicer.HasProgram || new Views.SlicerDialog(_slicer).ShowDialog() == true))
         {
-            Shell.OpenWith(_settings.Current.SlicerPath, Path.Combine(Folder, file.RelativePath));
+            Shell.OpenWith(_slicer.Program, Path.Combine(Folder, file.RelativePath));
             _status.Message = "";
         }
         return Task.CompletedTask;

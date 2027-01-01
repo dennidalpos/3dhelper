@@ -44,6 +44,17 @@ public sealed class FileJournal : IDisposable
         File.Move(from, to);
     }
 
+    /// <summary>Corregge maiuscole e minuscole delle cartelle fino alla radice: per Windows "Vasi" e "vasi" sono la stessa, quindi spostare i file non basta.</summary>
+    public void MatchCase(string directory)
+    {
+        if (directory.Length <= _root.Length || Path.GetDirectoryName(directory) is not { } parent) return;
+        MatchCase(parent);
+        var name = Path.GetFileName(directory);
+        if (Directory.EnumerateDirectories(parent, name).Select(Path.GetFileName).FirstOrDefault(n => name.Equals(n, StringComparison.OrdinalIgnoreCase)) is not { } actual || actual == name) return;
+        Log(new Entry("recase", Path.Combine(parent, actual), directory));
+        Directory.Move(Path.Combine(parent, actual), directory);
+    }
+
     /// <param name="original">Dove riportare il file se l'utente lo modifica prima dell'annullamento.</param>
     public void Write(string path, string text, string original)
     {
@@ -137,6 +148,9 @@ public sealed class FileJournal : IDisposable
                         break;
                     case "rmdir":
                         Directory.CreateDirectory(entry.Path);
+                        break;
+                    case "recase":
+                        if (Directory.Exists(entry.Other)) Directory.Move(entry.Other, entry.Path);
                         break;
                     case "move":
                         var renamedCase = entry.Path.Equals(entry.Other, StringComparison.OrdinalIgnoreCase);
