@@ -101,6 +101,8 @@ View-model tests cover status messages, unsaved edits, favorites, filters, new-f
 - The proposed category can be wrong: correct it in the project's **Scheda** tab, then use **Riordina**.
 - Duplicates without a source address are recognized only when all their models are identical, and after the previews have been created.
 - A reconnected folder is read again when you press the refresh button or restart the app.
+- Renaming a category skips disconnected folders: repeat it once they are back.
+- **Unifica…** can't be undone from **Riordina**: restore the other copy from the Recycle Bin. With three or more copies, it handles one pair at a time.
 
 ## License
 

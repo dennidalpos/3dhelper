@@ -95,3 +95,5 @@ Dalla 0.2: gli ZIP non si estraggono più da soli e le categorie di prima restan
 - La categoria proposta dipende dalle parole di nome e file, quindi può sbagliare: si corregge in Scheda, poi con Riordina.
 - I doppioni senza indirizzo di origine si riconoscono solo se tutti i modelli sono identici, e dopo la creazione delle anteprime.
 - Una cartella ricollegata si rilegge con il pulsante di aggiornamento o riavviando l'app.
+- La rinomina di una categoria salta le cartelle scollegate: ripetila quando tornano.
+- **Unifica…** non si annulla dalla scheda Riordina: recupera l'altra copia dal Cestino. Con tre o più copie lavora su una coppia alla volta.
