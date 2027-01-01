@@ -44,12 +44,12 @@ function Select-Project($root, [int]$index) {
     $items = $list.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
     if ($items.Count -gt $index) { ($items[$index].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)).Select() }
 }
-function Measure-Memory([int]$Pid) {
-    $p = Get-Process -Id $Pid -ErrorAction SilentlyContinue
-    if (-not $p) { return 0 }
+function Measure-Memory([int]$ProcId) {
+    $p = Get-Process -Id $ProcId -ErrorAction SilentlyContinue
+    if (-not $p) { return @{ Main = 0; Web = 0 } }
     $p.Refresh(); $main = [Math]::Round($p.PrivateMemorySize64 / 1MB, 0)
     # Figli WebView2 (msedgewebview2) del processo dell'app.
-    $kids = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.ParentProcessId -eq $Pid }
+    $kids = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.ParentProcessId -eq $ProcId }
     $web = 0; foreach ($k in $kids) { $wp = Get-Process -Id $k.ProcessId -ErrorAction SilentlyContinue; if ($wp) { $web += [Math]::Round($wp.PrivateMemorySize64 / 1MB, 0) } }
     return @{ Main = $main; Web = $web }
 }
