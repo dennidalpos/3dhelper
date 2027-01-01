@@ -34,8 +34,6 @@ public static partial class CategorySuggester
         (@"Giochi\Dadi", null, ["dice", "dadi", "d20"]),
         (@"Giochi\Rompicapo", null, ["puzzle", "rompicapo"]),
         (@"Giochi\Giocattoli meccanici", null, ["baby", "toy", "kid", "child", "children", "bimbi", "bambini", "giocattolo", "rattle", "sonaglio", "flexi", "articulated", "fidget", "doll"]),
-        (@"Modelli\Animali", null, ["dinosaur", "octopus", "elephant", "horse", "rex", "cat", "dog", "gatto", "cane", "owl", "bear", "orso", "frog", "bird", "fish"]),
-        (@"Modelli\Creature", null, ["dragon", "drago", "monster", "mostro", "alien"]),
         (@"Gadget\Telefono", null, ["smartphone", "phone", "iphone", "telefono"]),
         (@"Gadget\Tablet", null, ["tablet", "ipad", "kindle"]),
         (@"Gadget\Audio", null, ["headphone", "earbud", "airpod", "speaker", "cuffie"]),
@@ -45,12 +43,15 @@ public static partial class CategorySuggester
         (@"Hobby\Elettronica", null, ["raspberry", "arduino", "esp32", "pcb", "cable", "cord", "battery", "batteries", "batterie", "charger", "led", "sensor"]),
         (@"Stampa 3D\Test di stampa", null, ["calibration", "benchy", "calibrazione"]),
         (@"Stampa 3D\Estrusori", null, ["extruder", "nozzle", "hotend", "estrusore"]),
-        (@"Stampa 3D\Accessori stampante", null, ["printer", "stampante", "stampanti", "filament", "filamento", "ender", "prusa", "bambu", "spool"]),
+        (@"Stampa 3D\Accessori stampante", null, ["printer", "stampante", "stampanti", "filament", "filamento", "ender", "prusa", "bambu", "spool", "effector"]),
         (@"Utensili\Utensili a mano", null, ["tool", "utensile", "utensili", "screwdriver", "wrench", "plier", "drill", "tweezer", "clamp", "jig", "zip", "screw"]),
         (@"Casa\Ufficio", null, ["pen", "pencil", "penne", "desk", "scrivania", "office", "bookmark"]),
-        (@"Casa\Contenitori", null, ["box", "container", "contenitore", "contenitori", "scatola", "basket", "stackable"]),
-        (@"Casa\Organizzazione", null, ["storage", "organizer", "organiser", "drawer", "cassetto", "tray", "gridfinity", "hook", "gancio", "ganci", "hanger", "shelf", "mensola"]),
-        (@"Hobby\Auto", null, ["car", "auto", "motorcycle", "bike"]),
+        (@"Casa\Contenitori", null, ["box", "container", "contenitore", "contenitori", "scatola", "basket", "bucket", "stackable"]),
+        (@"Casa\Organizzazione", null, ["storage", "organizer", "organiser", "drawer", "cassetto", "tray", "gridfinity", "hook", "gancio", "ganci", "hanger", "shelf", "mensola", "mensole"]),
+        // Dopo gli oggetti utili: un gancio a forma di gatto è un gancio.
+        (@"Modelli\Animali", null, ["dinosaur", "octopus", "elephant", "horse", "rex", "cat", "kitten", "dog", "gatto", "cane", "owl", "bear", "orso", "frog", "bird", "fish"]),
+        (@"Modelli\Creature", null, ["dragon", "drago", "monster", "mostro", "alien"]),
+        (@"Hobby\Auto", null, ["car", "auto", "bmw", "motorcycle", "bike"]),
         (@"Casa\Ricambi", null, ["replacement", "spare", "ricambio", "ricambi", "adapter", "knob", "gear"]),
         (@"Arte\Insegne e loghi", null, ["sign", "logo", "insegna", "letter", "font"]),
         (@"Arte\Sculture", null, ["statue", "bust", "sculpture", "statua", "scultura", "figurine"]),
@@ -70,6 +71,8 @@ public static partial class CategorySuggester
     [GeneratedRegex(@"\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+")] private static partial Regex Words();
 
     [GeneratedRegex(@"\b(vase|spiral)[ _-]mode\b", RegexOptions.IgnoreCase)] private static partial Regex PrintMode();
+
+    [GeneratedRegex(@"\btea[ _-]light", RegexOptions.IgnoreCase)] private static partial Regex TeaLight();
 
     /// <summary>Preferisce una categoria personale nominata dal progetto, poi la struttura di Thingiverse, infine "Altro".</summary>
     /// <returns>Percorso della categoria in snake_case.</returns>
@@ -97,7 +100,7 @@ public static partial class CategorySuggester
         foreach (var original in texts)
         {
             // "Vase mode" è un modo di stampare, non un vaso.
-            var text = PrintMode().Replace(original, " ");
+            var text = TeaLight().Replace(PrintMode().Replace(original, " "), "tealight");
             words.UnionWith(text.Split([' ', '-', '_', '+', '.', '(', ')', ',', '&', '/', '\\'], StringSplitOptions.RemoveEmptyEntries));
             words.UnionWith(Words().Matches(text).Select(m => m.Value));
         }

@@ -77,6 +77,19 @@ public class LibraryTests
     public void Categories_are_suggested(string name, string expected) =>
         Assert.Equal(expected, CategorySuggester.Suggest(name, name.StartsWith("Baby") ? ["vasi"] : [], ["vasi", "natale"]));
 
+    /// <summary>Errori trovati su una libreria reale: titoli pubblici di Thingiverse o parole generiche.</summary>
+    [Theory]
+    [InlineData("Cat key hook", @"casa\organizzazione")]
+    [InlineData("Cable Buddy Sleeping Cat Desk Clip & Travel Cable Organizer", @"hobby\elettronica")]
+    [InlineData("Derpy Tiger Halloween Candy Bucket (K-Pop Demon Hunters)", @"casa\contenitori")]
+    [InlineData("Halloween Kittens", @"modelli\animali")]
+    [InlineData("Parametric LED Tea Light", @"casa\decorazioni")]
+    [InlineData("BMW M3 GTR E46", @"hobby\auto")]
+    [InlineData("Mensole", @"casa\organizzazione")]
+    [InlineData("Effector plate", @"stampa_3d\accessori_stampante")]
+    [InlineData("War Cat Meme", @"modelli\animali")]
+    public void Categories_follow_what_the_object_is_for(string name, string expected) => Assert.Equal(expected, CategorySuggester.Suggest(name, [], []));
+
     [Fact]
     public void Scan_finds_projects_loose_files_and_archives()
     {
