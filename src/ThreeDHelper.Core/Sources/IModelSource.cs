@@ -8,7 +8,7 @@ public sealed record SourceFile(string Id, string Name, long Size, string Downlo
 
 public sealed record SearchPage(IReadOnlyList<SourceModel> Items, int Page, bool HasMore);
 
-public enum SourceError { MissingToken, InvalidToken, RateLimited, NotFound, Network, InvalidResponse }
+public enum SourceError { MissingToken, InvalidToken, AccessDenied, RateLimited, NotFound, Network, InvalidResponse }
 
 public sealed class SourceException(SourceError error, string message, Exception? inner = null) : Exception(message, inner)
 {

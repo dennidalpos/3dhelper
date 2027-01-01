@@ -60,6 +60,6 @@ Il setup è in `artifacts\installer`. Non è firmato: SmartScreen può mostrare 
 
 ## Limiti noti
 
-- Il connettore Thingiverse è verificato solo con risposte simulate, non con il servizio reale.
+- Ricerca e download da Thingiverse non funzionano ancora con il servizio reale: il controllo anti-bot del sito blocca le richieste dell'app prima di esaminare il token. Nel frattempo si usano la ricerca nel browser e l'import degli ZIP.
 - STEP, F3D, SCAD e G-code sono elencati senza anteprima.
 - Dagli archivi si importano solo gli ZIP, non RAR o 7z.

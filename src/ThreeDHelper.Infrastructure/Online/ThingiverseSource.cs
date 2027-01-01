@@ -124,14 +124,39 @@ public sealed partial class ThingiverseSource(HttpClient http, ITokenStore token
         }
         if (response.IsSuccessStatusCode) return response;
         var status = response.StatusCode;
-        response.Dispose();
+        // Cloudflare risponde al posto dell'API: il token non è stato esaminato e l'app non aggira il controllo.
+        if (response.Headers.TryGetValues("cf-mitigated", out var mitigated) && mitigated.Contains("challenge"))
+        {
+            response.Dispose();
+            throw new SourceException(SourceError.AccessDenied, "Il controllo anti-bot di Thingiverse blocca l'app; il token non c'entra. Usa \"Apri la ricerca nel browser\" e importa lo ZIP.");
+        }
+        string reason;
+        using (response) reason = status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden ? await ReasonAsync(response, ct).ConfigureAwait(false) : "";
         throw status switch
         {
-            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => new SourceException(SourceError.InvalidToken, "Token Thingiverse non valido, scaduto o senza permessi."),
+            HttpStatusCode.Unauthorized => new SourceException(SourceError.InvalidToken, $"Thingiverse non riconosce il token: ricopia l'App Token nelle Impostazioni{reason}."),
+            HttpStatusCode.Forbidden => new SourceException(SourceError.AccessDenied, $"Thingiverse ha negato l'accesso a questa richiesta{reason}."),
             HttpStatusCode.TooManyRequests => new SourceException(SourceError.RateLimited, "Troppe richieste a Thingiverse. Riprova tra qualche minuto."),
             HttpStatusCode.NotFound => new SourceException(SourceError.NotFound, "Elemento non trovato su Thingiverse."),
             _ => new SourceException(SourceError.Network, $"Thingiverse ha risposto con errore {(int)status}."),
         };
+    }
+
+    /// <summary>Codice d'errore dichiarato dall'API, per esempio INVALID_ACCESS_TOKEN. Accetta solo un codice breve, mai testo libero.</summary>
+    private static async Task<string> ReasonAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        try
+        {
+            await using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+            using var json = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
+            if (json.RootElement.ValueKind != JsonValueKind.Object) return "";
+            var type = Text(json.RootElement, "type");
+            return type.Length is > 0 and <= 60 && type.All(c => char.IsAsciiLetterUpper(c) || c == '_') ? $" ({type})" : "";
+        }
+        catch (Exception e) when (e is JsonException or HttpRequestException or IOException)
+        {
+            return " (risposta non riconosciuta)";
+        }
     }
 
     private static SourceModel ToModel(JsonElement e)

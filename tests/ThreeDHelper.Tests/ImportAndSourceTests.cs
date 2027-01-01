@@ -116,6 +116,8 @@ public class ThingiverseTests
 
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized, "{}", SourceError.InvalidToken)]
+    [InlineData(HttpStatusCode.Forbidden, "{}", SourceError.AccessDenied)]
+    [InlineData(HttpStatusCode.Forbidden, "<html>", SourceError.AccessDenied)]
     [InlineData(HttpStatusCode.TooManyRequests, "{}", SourceError.RateLimited)]
     [InlineData(HttpStatusCode.NotFound, "{}", SourceError.NotFound)]
     [InlineData(HttpStatusCode.BadGateway, "", SourceError.Network)]
@@ -125,6 +127,29 @@ public class ThingiverseTests
     {
         var (source, _) = Create(status, body);
         Assert.Equal(expected, (await Assert.ThrowsAsync<SourceException>(() => source.SearchAsync("x", 1, default))).Error);
+    }
+
+    [Fact]
+    public async Task Rejected_token_reports_the_api_code()
+    {
+        var (source, _) = Create(HttpStatusCode.Unauthorized, """{"error":"Unauthorized access.","code":401,"type":"INVALID_ACCESS_TOKEN"}""");
+        var error = await Assert.ThrowsAsync<SourceException>(() => source.SearchAsync("x", 1, default));
+        Assert.Contains("INVALID_ACCESS_TOKEN", error.Message);
+        Assert.DoesNotContain("test-token", error.Message);
+    }
+
+    [Fact]
+    public async Task Bot_challenge_is_not_blamed_on_the_token()
+    {
+        var http = new FakeHttp(_ =>
+        {
+            var reply = new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new StringContent("<html>", Encoding.UTF8, "text/html") };
+            reply.Headers.Add("cf-mitigated", "challenge");
+            return reply;
+        });
+        var error = await Assert.ThrowsAsync<SourceException>(() => new ThingiverseSource(new HttpClient(http), new FakeTokens("test-token")).SearchAsync("x", 1, default));
+        Assert.Equal(SourceError.AccessDenied, error.Error);
+        Assert.Contains("anti-bot", error.Message);
     }
 
     [Fact]
