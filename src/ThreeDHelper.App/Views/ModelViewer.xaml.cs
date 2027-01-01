@@ -22,7 +22,10 @@ public partial class ModelViewer : UserControl
     public ModelViewer()
     {
         InitializeComponent();
-        Viewport.EffectsManager = new DefaultEffectsManager();
+        var effects = new DefaultEffectsManager();
+        Viewport.EffectsManager = effects;
+        // Chi lo crea deve rilasciarlo: altrimenti, chiudendo la finestra da un'altra scheda, il processo resta attivo.
+        Dispatcher.ShutdownStarted += (_, _) => effects.Dispose();
         Model.Material = new PhongMaterial
         {
             DiffuseColor = new Color4(0.36f, 0.63f, 0.87f, 1),
