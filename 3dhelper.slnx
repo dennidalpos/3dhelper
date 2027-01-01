@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ThreeDHelper.App/ThreeDHelper.App.csproj" />
+    <Project Path="src/ThreeDHelper.Core/ThreeDHelper.Core.csproj" />
+    <Project Path="src/ThreeDHelper.Infrastructure/ThreeDHelper.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ThreeDHelper.Tests/ThreeDHelper.Tests.csproj" />
+  </Folder>
+</Solution>

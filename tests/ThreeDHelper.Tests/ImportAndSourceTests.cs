@@ -1,0 +1,167 @@
+using System.IO.Compression;
+using System.Net;
+using System.Text;
+using ThreeDHelper.Core.Sources;
+using ThreeDHelper.Infrastructure.Import;
+using ThreeDHelper.Infrastructure.Library;
+using ThreeDHelper.Infrastructure.Online;
+
+namespace ThreeDHelper.Tests;
+
+public class ImportTests
+{
+    private static string Zip(TempFolder temp, string name, params (string Path, byte[] Data)[] entries)
+    {
+        var path = Path.Combine(temp.Root, name);
+        using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
+        foreach (var (entry, data) in entries)
+        {
+            using var stream = zip.CreateEntry(entry).Open();
+            stream.Write(data);
+        }
+        return path;
+    }
+
+    private static readonly byte[] Model = Shapes.BinaryStl(Shapes.Box(1, 2, 3));
+
+    [Fact]
+    public void Zip_becomes_a_normalized_project()
+    {
+        using var temp = new TempFolder();
+        var zip = Zip(temp, "Bear paw vase - 991400.zip", ("wrap/files/a+b.stl", Model), ("wrap/images/x.jpg", [1]), ("wrap/README.txt", "hi"u8.ToArray()), ("wrap/files/con.stl", Model));
+        var result = new ProjectImporter().Import(temp.Library, zip, null, []);
+        Assert.Equal(@"Casa\Bear paw vase", result.RelativePath);
+        var project = Assert.Single(LibraryScanner.Scan(temp.Library).Projects);
+        Assert.Equal("https://www.thingiverse.com/thing:991400", project.Metadata.SourceUrl);
+        Assert.Equal([@"docs\README.txt", @"files\_con.stl", @"files\a b.stl", @"images\x.jpg"], project.Files.Select(f => f.RelativePath).Order(StringComparer.Ordinal));
+        Assert.False(Directory.Exists(Path.Combine(temp.Library, LibraryScanner.StagingFolder)));
+        Assert.True(File.Exists(zip));
+        Assert.Equal(@"Casa\Bear paw vase (2)", new ProjectImporter().Import(temp.Library, zip, null, []).RelativePath);
+    }
+
+    [Theory]
+    [InlineData("../fuori.stl")]
+    [InlineData("a/../../fuori.stl")]
+    [InlineData("C:/fuori.stl")]
+    [InlineData("/fuori.stl")]
+    [InlineData("a.stl:flusso")]
+    public void Unsafe_paths_are_blocked(string entry)
+    {
+        using var temp = new TempFolder();
+        var zip = Zip(temp, "x.zip", ("ok.stl", Model), (entry, Model));
+        Assert.Throws<InvalidDataException>(() => new ProjectImporter().Import(temp.Library, zip, null, []));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(temp.Library));
+    }
+
+    [Fact]
+    public void Limits_are_enforced_and_nothing_is_left_behind()
+    {
+        using var temp = new TempFolder();
+        var big = Zip(temp, "big.zip", ("a.stl", new byte[200_000]));
+        Assert.Throws<InvalidDataException>(() => new ProjectImporter(new ImportLimits(MaxBytes: 100_000)).Import(temp.Library, big, null, []));
+        var many = Zip(temp, "many.zip", ("a.stl", Model), ("b.stl", Model));
+        Assert.Throws<InvalidDataException>(() => new ProjectImporter(new ImportLimits(MaxFiles: 1)).Import(temp.Library, many, null, []));
+        var empty = Zip(temp, "empty.zip", ("a.jpg", [1]));
+        Assert.Throws<InvalidDataException>(() => new ProjectImporter().Import(temp.Library, empty, null, []));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(temp.Library));
+    }
+
+    [Fact]
+    public void Folder_import_copies_and_keeps_the_original()
+    {
+        using var temp = new TempFolder();
+        var source = Directory.CreateDirectory(Path.Combine(temp.Root, "Il_mio_pezzo")).FullName;
+        File.WriteAllBytes(Path.Combine(source, "p.stl"), Model);
+        Assert.Equal(@"Ricambi\Il mio pezzo", new ProjectImporter().Import(temp.Library, source, "Ricambi", []).RelativePath);
+        Assert.True(File.Exists(Path.Combine(source, "p.stl")));
+        Assert.Throws<InvalidDataException>(() => new ProjectImporter().Import(temp.Library, temp.Root, null, []));
+    }
+}
+
+public class ThingiverseTests
+{
+    private sealed class FakeTokens(string? token) : ITokenStore
+    {
+        public string? Read() => token;
+        public void Save(string value) { }
+        public void Delete() { }
+    }
+
+    private sealed class FakeHttp(Func<HttpRequestMessage, HttpResponseMessage> reply) : HttpMessageHandler
+    {
+        public List<HttpRequestMessage> Requests { get; } = [];
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Requests.Add(request);
+            return Task.FromResult(reply(request));
+        }
+    }
+
+    private static (ThingiverseSource Source, FakeHttp Http) Create(HttpStatusCode status, string body, string? token = "test-token")
+    {
+        var http = new FakeHttp(_ => new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
+        return (new ThingiverseSource(new HttpClient(http), new FakeTokens(token)), http);
+    }
+
+    [Fact]
+    public async Task Search_is_parsed()
+    {
+        var (source, http) = Create(HttpStatusCode.OK, """{"total":31,"hits":[{"id":7,"name":"Vaso","thumbnail":"https://cdn/x.jpg","creator":{"name":"Ada"}}]}""");
+        var page = await source.SearchAsync("vaso & co", 1, default);
+        Assert.True(page.HasMore);
+        Assert.Equal(new SourceModel("7", "Vaso", "Ada", "https://cdn/x.jpg", "https://www.thingiverse.com/thing:7"), Assert.Single(page.Items));
+        Assert.Contains("vaso%20%26%20co", http.Requests[0].RequestUri!.AbsoluteUri);
+        Assert.Equal("Bearer test-token", http.Requests[0].Headers.Authorization!.ToString());
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, "{}", SourceError.InvalidToken)]
+    [InlineData(HttpStatusCode.TooManyRequests, "{}", SourceError.RateLimited)]
+    [InlineData(HttpStatusCode.NotFound, "{}", SourceError.NotFound)]
+    [InlineData(HttpStatusCode.BadGateway, "", SourceError.Network)]
+    [InlineData(HttpStatusCode.OK, "<html>", SourceError.InvalidResponse)]
+    [InlineData(HttpStatusCode.OK, "{}", SourceError.InvalidResponse)]
+    public async Task Failures_are_classified(HttpStatusCode status, string body, SourceError expected)
+    {
+        var (source, _) = Create(status, body);
+        Assert.Equal(expected, (await Assert.ThrowsAsync<SourceException>(() => source.SearchAsync("x", 1, default))).Error);
+    }
+
+    [Fact]
+    public async Task Missing_token_sends_nothing()
+    {
+        var (source, http) = Create(HttpStatusCode.OK, "{}", token: null);
+        Assert.Equal(SourceError.MissingToken, (await Assert.ThrowsAsync<SourceException>(() => source.SearchAsync("x", 1, default))).Error);
+        Assert.Empty(http.Requests);
+    }
+
+    [Fact]
+    public async Task Token_is_only_sent_to_the_api()
+    {
+        var (source, http) = Create(HttpStatusCode.OK, "dati");
+        await source.DownloadAsync(new SourceFile("1", "a", 4, "https://cdn.thingiverse.com/a"), Stream.Null, null, default);
+        Assert.Null(http.Requests[0].Headers.Authorization);
+        await source.DownloadAsync(new SourceFile("1", "a", 4, "https://api.thingiverse.com/files/1/download"), Stream.Null, null, default);
+        Assert.NotNull(http.Requests[1].Headers.Authorization);
+        await Assert.ThrowsAsync<SourceException>(() => source.DownloadAsync(new SourceFile("1", "a", 4, "https://evil.example/a"), Stream.Null, null, default));
+        await Assert.ThrowsAsync<SourceException>(() => source.DownloadAsync(new SourceFile("1", "a", 4, "http://api.thingiverse.com/a"), Stream.Null, null, default));
+        Assert.Equal(2, http.Requests.Count);
+    }
+
+    [Fact]
+    public void Credentials_round_trip()
+    {
+        var store = new CredentialStore($"3dhelper-test/{Guid.NewGuid():N}");
+        try
+        {
+            Assert.Null(store.Read());
+            store.Save("prova-è-1");
+            Assert.Equal("prova-è-1", store.Read());
+        }
+        finally
+        {
+            store.Delete();
+        }
+        Assert.Null(store.Read());
+    }
+}

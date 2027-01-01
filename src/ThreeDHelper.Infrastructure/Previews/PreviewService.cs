@@ -1,0 +1,92 @@
+using System.Security.Cryptography;
+using ThreeDHelper.Core.Geometry;
+using ThreeDHelper.Infrastructure.Library;
+
+namespace ThreeDHelper.Infrastructure.Previews;
+
+/// <summary>Crea e conserva le quattro viste di ogni modello, identificate dall'hash del contenuto.</summary>
+public sealed class PreviewService(AppPaths paths, LibraryIndex index)
+{
+    public const int Size = 320;
+    private const long HeavyFile = 40L << 20;
+    private const long MaxFile = 1L << 30;
+    private static readonly PreviewView[] Views = Enum.GetValues<PreviewView>();
+
+    // Due modelli normali insieme; uno pesante occupa tutti i posti, così la memoria resta limitata.
+    private const int Slots = 2;
+    private readonly SemaphoreSlim _slots = new(Slots);
+    private readonly SemaphoreSlim _acquire = new(1);
+
+    public string PathFor(string hash, PreviewView view) => Path.Combine(paths.Previews, hash[..2], $"{hash}-{view}.png");
+
+    public async Task<PreviewInfo> GetAsync(string file, CancellationToken ct = default)
+    {
+        var info = new FileInfo(file);
+        if (!info.Exists) return Failure("File non trovato.");
+        var (length, modified) = (info.Length, info.LastWriteTimeUtc);
+        if (index.FindPreview(file, length, modified) is { } cached && (cached.Error is not null || HasImages(cached.Hash!))) return cached;
+        if (length > MaxFile) return Failure("Il file supera 1 GB: anteprima non creata.");
+
+        var needed = length > HeavyFile ? Slots : 1;
+        await _acquire.WaitAsync(ct).ConfigureAwait(false);
+        var taken = 0;
+        try
+        {
+            for (; taken < needed; taken++) await _slots.WaitAsync(ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            if (taken > 0) _slots.Release(taken);
+            throw;
+        }
+        finally
+        {
+            _acquire.Release();
+        }
+        try
+        {
+            var result = await Task.Run(() => Create(file, ct), ct).ConfigureAwait(false);
+            index.SavePreview(file, length, modified, result);
+            return result;
+        }
+        catch (Exception e) when (e is InvalidDataException or NotSupportedException)
+        {
+            var failure = Failure(e.Message);
+            index.SavePreview(file, length, modified, failure);
+            return failure;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Errore temporaneo, per esempio un file aperto altrove: non si salva, così si riprova.
+            return Failure(e.Message);
+        }
+        finally
+        {
+            _slots.Release(needed);
+        }
+    }
+
+    private PreviewInfo Create(string file, CancellationToken ct)
+    {
+        string hash;
+        using (var stream = File.OpenRead(file)) hash = Convert.ToHexStringLower(SHA256.HashData(stream));
+        var mesh = MeshLoader.Load(file, ct);
+        if (!HasImages(hash))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(PathFor(hash, default))!);
+            Parallel.ForEach(Views, new ParallelOptions { CancellationToken = ct }, view =>
+            {
+                var target = PathFor(hash, view);
+                var temp = $"{target}.{Guid.NewGuid():N}.tmp";
+                using (var output = File.Create(temp)) PngWriter.Write(output, PreviewRenderer.Render(mesh, view, Size, ct), Size, Size);
+                File.Move(temp, target, overwrite: true);
+            });
+        }
+        var size = mesh.Bounds.Size;
+        return new PreviewInfo(hash, mesh.TriangleCount, size.X, size.Y, size.Z, null);
+    }
+
+    private bool HasImages(string hash) => Views.All(v => File.Exists(PathFor(hash, v)));
+
+    private static PreviewInfo Failure(string message) => new(null, 0, 0, 0, 0, message);
+}
