@@ -76,8 +76,8 @@ try {
         # Giro delle schede, inclusa Thingiverse con WebView2.
         foreach ($t in @("Thingiverse","Riordina","Impostazioni","Libreria")) { Select-Tab $win $t; Start-Sleep -Milliseconds 700 }
         Start-Sleep -Seconds 2
-        # Apre un progetto con foto/modelli (indice variabile).
-        Select-Project $win ($c % 5)
+        # Apre sempre lo stesso progetto, così la differenza tra cicli non dipende dal contenuto.
+        Select-Project $win 0
         Start-Sleep -Seconds 3
         Select-Tab $win "Libreria"
         Start-Sleep -Milliseconds 500
