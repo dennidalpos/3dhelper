@@ -32,6 +32,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"
 [InstallDelete]
 ; Un aggiornamento non deve lasciare librerie della versione precedente.
 Type: files; Name: "{app}\*.dll"
+; Documentazione XML di WebView2 non più distribuita da 947d909, ma rimasta dopo gli aggiornamenti.
+Type: files; Name: "{app}\Microsoft.Web.WebView2.*.xml"
 
 [Files]
 Source: "..\artifacts\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
