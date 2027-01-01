@@ -23,8 +23,11 @@
                 <Button Content="Come ottenerlo" Command="{Binding OpenDeveloperPageCommand}" />
             </WrapPanel>
 
-            <TextBlock Style="{StaticResource Heading}" Text="Download" Margin="0,24,0,0" />
-            <CheckBox Content="Proponi l'importazione dei nuovi ZIP nella cartella Download" IsChecked="{Binding WatchDownloads}" Margin="0,4,0,0" />
+            <TextBlock Style="{StaticResource Heading}" Text="ZIP di modelli" Margin="0,24,0,0" />
+            <TextBlock Text="Ogni ZIP con almeno un STL, 3MF o OBJ diventa un progetto nella categoria adatta, oppure completa quello già presente. Poi lo ZIP va nel Cestino. Gli altri ZIP non vengono toccati."
+                       Margin="0,4,0,8" TextWrapping="Wrap" />
+            <CheckBox Content="Estrai da soli gli ZIP nella cartella di lavoro" IsChecked="{Binding AutoExtract}" />
+            <CheckBox Content="Estrai da soli i nuovi ZIP che arrivano in Download" IsChecked="{Binding WatchDownloads}" />
 
             <TextBlock Style="{StaticResource Heading}" Text="Informazioni" Margin="0,24,0,0" />
             <TextBlock Text="{Binding Version, StringFormat='3dhelper {0}', Mode=OneTime}" Margin="0,4,0,0" />

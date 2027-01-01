@@ -84,11 +84,9 @@ public sealed partial class ReorganizeViewModel(LibraryViewModel library, Reorga
     private async Task ChangeFilesAsync(string message, Func<Task<(string Message, IReadOnlyList<string> Problems)>> action)
     {
         library.StopPreviews();
-        library.PauseWatching();
         (string Message, IReadOnlyList<string> Problems) result = ("", []);
-        await status.RunAsync(message, async () => result = await action());
+        await library.RunExclusiveAsync(() => status.RunAsync(message, async () => result = await action()));
         var error = result.Message.Length == 0 ? status.Message : null;
-        library.ResumeWatching();
         await library.RefreshAsync();
         Rows.Clear();
         HasRows = false;

@@ -11,7 +11,36 @@
         </Grid.RowDefinitions>
         <StackPanel Margin="4,0,4,6">
             <TextBlock Style="{StaticResource Heading}" Text="{Binding Project.Name}" />
-            <ComboBox ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedFile}" DisplayMemberPath="RelativePath" Margin="0,6,0,0" AutomationProperties.Name="Modello da visualizzare" />
+            <TextBlock Text="{Binding VariantsLabel}" Style="{StaticResource Caption}" Margin="0,2,0,2" />
+            <ListBox x:Name="Variants" ItemsSource="{Binding Variants}" SelectedValuePath="File" SelectedValue="{Binding SelectedFile}"
+                     SelectionChanged="OnVariantSelected" PreviewMouseWheel="OnVariantsWheel" AutomationProperties.Name="Modelli del progetto"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                     Padding="0,0,0,10" VirtualizingPanel.ScrollUnit="Pixel" Visibility="{Binding Models.Count, Converter={StaticResource PresentToVisible}}">
+                <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                        <Setter Property="Padding" Value="4" />
+                        <Setter Property="Margin" Value="0,0,2,0" />
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Width="92" ToolTip="{Binding ToolTip}">
+                            <Border Height="76" CornerRadius="5" Background="#FF262A31">
+                                <Grid>
+                                    <Image Source="{Binding Thumbnail}" Margin="3" />
+                                    <TextBlock Text="Nessuna anteprima" Foreground="#FFC8CCD4" FontSize="11" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center"
+                                               ToolTip="{Binding Problem}" Visibility="{Binding Problem, Converter={StaticResource PresentToVisible}}" />
+                                </Grid>
+                            </Border>
+                            <TextBlock Text="{Binding Name}" FontSize="11" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Height="30" TextAlignment="Center" Margin="0,3,0,0" />
+                            <TextBlock Text="{Binding Group}" FontSize="10" Opacity="0.7" TextTrimming="CharacterEllipsis" TextAlignment="Center"
+                                       Visibility="{Binding Group, Converter={StaticResource PresentToVisible}}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
         </StackPanel>
         <Border Grid.Row="1" CornerRadius="6" Background="#FF262A31" ClipToBounds="True">
             <Grid>
@@ -69,7 +98,7 @@
                         </UniformGrid>
                         <TextBlock Text="Note" Style="{StaticResource Caption}" />
                         <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" AutomationProperties.Name="Note" />
-                        <CheckBox Content="Le sottocartelle fanno parte di questo progetto" IsChecked="{Binding IncludeSubfolders}" Margin="0,8" />
+                        <CheckBox Content="Includi anche i progetti salvati nelle sottocartelle" IsChecked="{Binding IncludeSubfolders}" Margin="0,8" />
                         <Button Content="Salva dati" Command="{Binding SaveCommand}" HorizontalAlignment="Left" />
                     </StackPanel>
                 </ScrollViewer>

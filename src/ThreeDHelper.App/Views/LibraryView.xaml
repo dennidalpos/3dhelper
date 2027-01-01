@@ -6,7 +6,7 @@
     <Grid Margin="8">
         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460" Visibility="{Binding HasRoot, Converter={StaticResource AbsentToVisible}}">
             <TextBlock Style="{StaticResource Heading}" Text="Scegli la cartella dei tuoi progetti 3D" TextAlignment="Center" />
-            <TextBlock Margin="0,8,0,16" TextWrapping="Wrap" TextAlignment="Center" Text="3dhelper la legge e crea le anteprime. Non sposta e non rinomina nulla senza la tua conferma." />
+            <TextBlock Margin="0,8,0,16" TextWrapping="Wrap" TextAlignment="Center" Text="3dhelper la legge e crea le anteprime. Non sposta e non rinomina i progetti senza la tua conferma. Gli ZIP di modelli vengono estratti e poi spostati nel Cestino: puoi disattivarlo in Impostazioni." />
             <Button Content="Scegli cartella…" Command="{Binding ChooseRootCommand}" HorizontalAlignment="Center" Padding="16,8" />
         </StackPanel>
 

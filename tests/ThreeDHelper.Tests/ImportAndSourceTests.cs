@@ -30,13 +30,13 @@ public class ImportTests
         using var temp = new TempFolder();
         var zip = Zip(temp, "Bear paw vase - 991400.zip", ("wrap/files/a+b.stl", Model), ("wrap/images/x.jpg", [1]), ("wrap/README.txt", "hi"u8.ToArray()), ("wrap/files/con.stl", Model));
         var result = new ProjectImporter().Import(temp.Library, zip, null, []);
-        Assert.Equal(@"Casa\Bear paw vase", result.RelativePath);
+        Assert.Equal(@"Vasi\Bear paw vase", result.RelativePath);
         var project = Assert.Single(LibraryScanner.Scan(temp.Library).Projects);
         Assert.Equal("https://www.thingiverse.com/thing:991400", project.Metadata.SourceUrl);
         Assert.Equal([@"docs\README.txt", @"files\_con.stl", @"files\a b.stl", @"images\x.jpg"], project.Files.Select(f => f.RelativePath).Order(StringComparer.Ordinal));
         Assert.False(Directory.Exists(Path.Combine(temp.Library, LibraryScanner.StagingFolder)));
         Assert.True(File.Exists(zip));
-        Assert.Equal(@"Casa\Bear paw vase (2)", new ProjectImporter().Import(temp.Library, zip, null, []).RelativePath);
+        Assert.Equal(@"Vasi\Bear paw vase (2)", new ProjectImporter().Import(temp.Library, zip, null, []).RelativePath);
     }
 
     [Theory]
@@ -75,6 +75,63 @@ public class ImportTests
         Assert.Equal(@"Ricambi\Il mio pezzo", new ProjectImporter().Import(temp.Library, source, "Ricambi", []).RelativePath);
         Assert.True(File.Exists(Path.Combine(source, "p.stl")));
         Assert.Throws<InvalidDataException>(() => new ProjectImporter().Import(temp.Library, temp.Root, null, []));
+    }
+
+    private static ImportResult Auto(TempFolder temp, string zip) =>
+        new ProjectImporter().ImportAutomatically(temp.Library, zip, LibraryScanner.Scan(temp.Library).Projects);
+
+    private static string[] Files(TempFolder temp) =>
+        [.. Assert.Single(LibraryScanner.Scan(temp.Library).Projects).Files.Select(f => f.RelativePath).Order(StringComparer.Ordinal)];
+
+    [Fact]
+    public void Automatic_import_completes_the_same_project_without_duplicates()
+    {
+        using var temp = new TempFolder();
+        var other = Shapes.BinaryStl(Shapes.Box(4, 5, 6));
+        Auto(temp, Zip(temp, "Vase - 1234567.zip", ("files/a.stl", Model)));
+        var same = Auto(temp, Zip(temp, "Vase_1234567.zip", ("files/rinominato.stl", Model)));
+        Assert.Equal((true, 0), (same.Merged, same.Added));
+        var more = Auto(temp, Zip(temp, "Vase - 1234567 (1).zip", ("files/a.stl", other), ("README.txt", "Vase by Ada on Thingiverse: https://www.thingiverse.com/thing:1234567"u8.ToArray())));
+        Assert.Equal((true, 2, @"Vasi\Vase"), (more.Merged, more.Added, more.RelativePath));
+        Assert.Equal([@"docs\README.txt", @"files\a (2).stl", @"files\a.stl"], Files(temp));
+        Assert.Equal(Model, File.ReadAllBytes(Path.Combine(temp.Library, @"Vasi\Vase\files\a.stl")));
+    }
+
+    [Fact]
+    public void Automatic_import_follows_the_folder_of_the_archive()
+    {
+        using var temp = new TempFolder();
+        Auto(temp, Zip(temp, "Spice rack.zip", ("a.stl", Model)));
+        var inside = Path.Combine(temp.Library, @"Cucina\Spice rack\variante.zip");
+        File.Move(Zip(temp, "v.zip", ("b.stl", Shapes.BinaryStl(Shapes.Box(4, 5, 6)))), inside);
+        Assert.True(Auto(temp, inside).Merged);
+        File.Delete(inside);
+        Assert.Equal([@"files\a.stl", @"files\b.stl"], Files(temp));
+        var beside = Path.Combine(temp.Library, @"Cucina\Vase.zip");
+        File.Move(Zip(temp, "w.zip", ("c.stl", Model)), beside);
+        Assert.Equal(@"Cucina\Vase", Auto(temp, beside).RelativePath);
+    }
+
+    [Fact]
+    public void Only_archives_with_printable_models_are_recognized()
+    {
+        using var temp = new TempFolder();
+        Assert.True(ProjectImporter.HasModels(Zip(temp, "a.zip", ("x/A.STL", Model))));
+        Assert.False(ProjectImporter.HasModels(Zip(temp, "b.zip", ("disegno.dwg", [1]), ("__MACOSX/a.stl", [1]))));
+    }
+
+    [Fact]
+    public async Task Downloads_are_reported_even_if_they_arrived_while_closed()
+    {
+        using var temp = new TempFolder();
+        var old = Zip(temp, "vecchio.zip", ("a.stl", Model));
+        File.SetCreationTimeUtc(old, DateTime.UtcNow.AddDays(-2));
+        var missed = Zip(temp, "perso.zip", ("a.stl", Model));
+        var found = new System.Collections.Concurrent.ConcurrentBag<string>();
+        using var watcher = new DownloadsWatcher(temp.Root, DateTime.UtcNow.AddDays(-1), found.Add);
+        File.Move(Zip(temp, "nuovo.tmp", ("a.stl", Model)), Path.Combine(temp.Root, "nuovo.zip"));
+        for (var i = 0; i < 100 && found.Count < 2; i++) await Task.Delay(100);
+        Assert.Equal([Path.Combine(temp.Root, "nuovo.zip"), missed], found.Order(StringComparer.Ordinal));
     }
 }
 
@@ -204,7 +261,7 @@ public class ThingiverseTests
         }
         else
         {
-            Assert.Equal(@"Casa\Vaso bello", (await run).RelativePath);
+            Assert.Equal(@"Vasi\Vaso bello", (await run).RelativePath);
             var project = Assert.Single(LibraryScanner.Scan(temp.Library).Projects);
             Assert.Equal(("CC BY", "Ada", 3), (project.Metadata.License, project.Metadata.Author, project.Files.Count));
         }

@@ -42,7 +42,8 @@ public static class LibraryScanner
             var before = projects.Count;
             foreach (var child in children)
             {
-                if (saved?.IncludeSubfolders == true || FileKinds.IsStandardFolder(child.Name)) Collect(child, own);
+                // Dentro un progetto con dati salvati le sottocartelle sono varianti, a meno che contengano altri progetti salvati.
+                if (saved?.IncludeSubfolders == true || FileKinds.IsStandardFolder(child.Name) || (saved?.Name is not null && !HasSavedProjects(child))) Collect(child, own);
                 else own.AddRange(Visit(child, Path.Combine(relative, child.Name)));
             }
             archives.AddRange(own.Where(f => f.DirectoryName == directory.FullName && FileKinds.Of(f.Name) == FileKind.Archive).Select(f => f.FullName));
@@ -73,6 +74,9 @@ public static class LibraryScanner
             }
         }
     }
+
+    private static bool HasSavedProjects(DirectoryInfo directory) =>
+        directory.EnumerateDirectories(FileKinds.MetadataFolder, new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.System }).Any();
 
     private static Project Build(DirectoryInfo directory, string relative, List<FileInfo> files, ProjectMetadata? saved, bool isLoose)
     {

@@ -6,7 +6,7 @@ namespace ThreeDHelper.Infrastructure;
 public static class RecycleBin
 {
     private const uint Delete = 3;
-    private const ushort Flags = 0x0040 | 0x0010 | 0x0004 | 0x0400; // ALLOWUNDO, NOCONFIRMATION, SILENT, NOERRORUI
+    private const ushort Flags = 0x0040 | 0x0010 | 0x0004 | 0x0400 | 0x4000; // ALLOWUNDO, NOCONFIRMATION, SILENT, NOERRORUI, WANTNUKEWARNING
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct FileOperation

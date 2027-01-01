@@ -11,7 +11,7 @@ public static partial class NameNormalizer
     private const string Fallback = "Senza nome";
 
     [GeneratedRegex(@"^(\d{5,8})[_ ]+(?=\D)")] private static partial Regex LeadingId();
-    [GeneratedRegex(@"(?:[_ ]|\s-\s)+(\d{5,8})$")] private static partial Regex TrailingId();
+    [GeneratedRegex(@"(?:[_ ]|\s-\s)+(\d{5,8})(?: \(\d+\))?$")] private static partial Regex TrailingId();
     [GeneratedRegex(@"\s+")] private static partial Regex Spaces();
     [GeneratedRegex(@"^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$", RegexOptions.IgnoreCase)] private static partial Regex Reserved();
 

@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Security.Cryptography;
 using ThreeDHelper.Core.Library;
 using ThreeDHelper.Infrastructure.Library;
 using ThreeDHelper.Infrastructure.Reorganize;
@@ -7,7 +8,9 @@ namespace ThreeDHelper.Infrastructure.Import;
 
 public sealed record ImportLimits(long MaxBytes = 8L << 30, int MaxFiles = 20_000);
 
-public sealed record ImportResult(string RelativePath, string Name, string Category);
+/// <param name="Merged">Vero se i file sono stati aggiunti a un progetto già presente.</param>
+/// <param name="Added">File copiati; zero se erano già tutti presenti.</param>
+public sealed record ImportResult(string RelativePath, string Name, string Category, bool Merged = false, int Added = 0);
 
 /// <summary>Importa ZIP e cartelle passando da un'area temporanea: nella libreria arrivano solo progetti completi.</summary>
 public sealed class ProjectImporter(ImportLimits? limits = null)
@@ -17,7 +20,36 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
     /// <param name="source">File ZIP, file di modello singolo o cartella. L'originale non viene modificato.</param>
     /// <param name="category">Categoria scelta; se manca viene suggerita.</param>
     /// <param name="extra">Dati noti, per esempio dal sito di origine.</param>
-    public ImportResult Import(string root, string source, string? category, IReadOnlyCollection<string> existingCategories, ProjectMetadata? extra = null, CancellationToken ct = default)
+    public ImportResult Import(string root, string source, string? category, IReadOnlyCollection<string> existingCategories, ProjectMetadata? extra = null, CancellationToken ct = default) =>
+        Import(root, source, category, existingCategories, extra, [], ct);
+
+    /// <summary>Vero se lo ZIP contiene almeno un STL, 3MF o OBJ. Non estrae nulla.</summary>
+    public static bool HasModels(string archive)
+    {
+        try
+        {
+            using var zip = ZipFile.OpenRead(archive);
+            return zip.Entries.Any(e => !e.FullName.StartsWith("__MACOSX/", StringComparison.OrdinalIgnoreCase) && FileKinds.Of(e.Name) == FileKind.Model);
+        }
+        catch (InvalidDataException e)
+        {
+            throw new InvalidDataException("ZIP danneggiato o incompleto.", e);
+        }
+    }
+
+    /// <summary>Importa uno ZIP senza chiedere nulla: aggiunge i file mancanti al progetto a cui appartiene, oppure ne crea uno nella categoria adatta.</summary>
+    public ImportResult ImportAutomatically(string root, string archive, IReadOnlyList<Project> projects, CancellationToken ct = default)
+    {
+        var categories = projects.Select(p => p.Category).Where(c => c.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var folder = Path.GetRelativePath(root, Path.GetDirectoryName(Path.GetFullPath(archive))!);
+        // Uno ZIP messo dentro un progetto ne fa parte; dentro una categoria ne eredita la categoria.
+        var owner = projects.Where(p => !p.IsLoose && p.RelativePath.Equals(folder, StringComparison.OrdinalIgnoreCase)).ToList();
+        var category = categories.FirstOrDefault(c => c.Equals(folder, StringComparison.OrdinalIgnoreCase));
+        return Import(root, archive, category, categories, null, owner.Count > 0 ? owner : projects, ct, always: owner.Count > 0);
+    }
+
+    private ImportResult Import(string root, string source, string? category, IReadOnlyCollection<string> existingCategories, ProjectMetadata? extra,
+        IReadOnlyList<Project> mergeWith, CancellationToken ct, bool always = false)
     {
         var stagingRoot = Path.Combine(root, LibraryScanner.StagingFolder);
         var staging = Path.Combine(stagingRoot, Guid.NewGuid().ToString("N"));
@@ -46,7 +78,7 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
             }
             else throw new InvalidDataException("Tipo di file non supportato.");
 
-            return Commit(root, Unwrap(staging), rawName, category, existingCategories, extra);
+            return Commit(root, Unwrap(staging), rawName, category, existingCategories, extra, mergeWith, always);
         }
         finally
         {
@@ -124,7 +156,8 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
         return directory;
     }
 
-    private static ImportResult Commit(string root, string content, string rawName, string? category, IReadOnlyCollection<string> existing, ProjectMetadata? extra)
+    private static ImportResult Commit(string root, string content, string rawName, string? category, IReadOnlyCollection<string> existing, ProjectMetadata? extra,
+        IReadOnlyList<Project> mergeWith, bool always)
     {
         var files = new DirectoryInfo(content).EnumerateFiles("*", SearchOption.AllDirectories)
             .Select(f => new ProjectFile(Path.GetRelativePath(content, f.FullName), FileKinds.Of(f.Name), f.Length, f.LastWriteTimeUtc))
@@ -137,9 +170,14 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
             metadata = ReadmeParser.Apply(metadata, File.ReadAllText(Path.Combine(content, file.RelativePath)));
         if (metadata.SourceUrl is null && parsed.ThingId is { } id) metadata = metadata with { SourceUrl = $"https://www.thingiverse.com/thing:{id}" };
 
+        var owner = mergeWith.FirstOrDefault(p => Directory.Exists(Path.Combine(root, p.RelativePath)) && !p.IsLoose
+            && (always || (metadata.SourceUrl is { } url && url.Equals(p.Metadata.SourceUrl, StringComparison.OrdinalIgnoreCase))));
+        if (owner is not null) return Merge(root, content, files, owner);
+
         var name = NameNormalizer.Clean(metadata.Name ?? parsed.Name);
         var folder = NameNormalizer.CleanCategory(category ?? "");
-        if (folder.Length == 0) folder = CategorySuggester.Suggest(name, metadata.Tags, existing);
+        if (folder.Length == 0) folder = CategorySuggester.Suggest(name, metadata.Tags, existing,
+            files.Where(f => f.Kind == FileKind.Model).Select(f => Path.GetFileNameWithoutExtension(f.RelativePath)));
         var wanted = Path.Combine(folder, name);
         var target = wanted;
         for (var n = 2; Directory.Exists(Path.Combine(root, target)) || File.Exists(Path.Combine(root, target)); n++) target = $"{wanted} ({n})";
@@ -164,7 +202,37 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
         {
             TryDelete(assembled);
         }
-        return new ImportResult(target, metadata.Name!, folder);
+        return new ImportResult(target, metadata.Name!, folder, Added: files.Count);
+    }
+
+    /// <summary>Aggiunge al progetto solo i file con un contenuto che non ha già. Non sostituisce mai un file esistente.</summary>
+    private static ImportResult Merge(string root, string content, List<ProjectFile> files, Project owner)
+    {
+        var target = Path.Combine(root, owner.RelativePath);
+        var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.System };
+        var present = new DirectoryInfo(target).EnumerateFiles("*", options).ToLookup(f => f.Length, f => f.FullName);
+        var missing = files.Where(f =>
+        {
+            var candidates = present[f.Size].ToList();
+            if (candidates.Count == 0) return true;
+            var hash = Hash(Path.Combine(content, f.RelativePath));
+            return !candidates.Any(c => Hash(c).AsSpan().SequenceEqual(hash));
+        }).ToList();
+        foreach (var move in ReorganizePlanner.MapFiles(owner with { RelativePath = "", Files = missing }, "new"))
+        {
+            var wanted = Path.Combine(target, Path.GetRelativePath("new", move.To));
+            var to = wanted;
+            for (var n = 2; File.Exists(to); n++) to = Path.Combine(Path.GetDirectoryName(wanted)!, $"{Path.GetFileNameWithoutExtension(wanted)} ({n}){Path.GetExtension(wanted)}");
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            File.Move(Path.Combine(content, move.From), to);
+        }
+        return new ImportResult(owner.RelativePath, owner.Name, owner.Category, Merged: true, missing.Count);
+
+        static byte[] Hash(string path)
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            return SHA256.HashData(stream);
+        }
     }
 
     private static bool IsInside(string path, string parent) =>

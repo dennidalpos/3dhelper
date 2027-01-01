@@ -16,12 +16,23 @@ public sealed partial class SettingsViewModel(SettingsStore settings, AppPaths p
     public string SlicerText => settings.Current.SlicerPath ?? "Programma predefinito di Windows";
     public string TokenText => string.IsNullOrWhiteSpace(tokens.Read()) ? "Nessun token salvato." : "Token salvato in Gestione credenziali di Windows.";
 
+    public bool AutoExtract
+    {
+        get => settings.Current.AutoExtract;
+        set
+        {
+            settings.Update(s => s with { AutoExtract = value });
+            OnPropertyChanged();
+            if (value) _ = library.RefreshAsync();
+        }
+    }
+
     public bool WatchDownloads
     {
         get => settings.Current.WatchDownloads;
         set
         {
-            settings.Update(s => s with { WatchDownloads = value });
+            settings.Update(s => s with { WatchDownloads = value, WatchDownloadsSince = value ? DateTime.UtcNow : null });
             library.UpdateDownloadsWatcher();
             OnPropertyChanged();
         }

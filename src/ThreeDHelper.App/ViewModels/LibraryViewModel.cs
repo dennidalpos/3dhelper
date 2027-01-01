@@ -57,6 +57,10 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private LibraryWatcher? _watcher;
     private DownloadsWatcher? _downloads;
     private TreeNode? _node;
+    // Importazioni e riordini cambiano gli stessi file: uno alla volta.
+    private readonly SemaphoreSlim _fileGate = new(1);
+    // ZIP che non si è riusciti a estrarre o senza modelli: si riprova solo se cambiano.
+    private readonly HashSet<(string Path, long Size, DateTime Modified)> _leftAlone = [];
 
     public LibraryViewModel(SettingsStore settings, LibraryIndex index, PreviewService previews, ProjectImporter importer, StatusViewModel status)
     {
@@ -131,13 +135,13 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Sospende la sorveglianza durante le operazioni dell'app sui file.</summary>
-    public void PauseWatching()
+    private void PauseWatching()
     {
         _watcher?.Dispose();
         _watcher = null;
     }
 
-    public void ResumeWatching()
+    private void ResumeWatching()
     {
         PauseWatching();
         if (Root is { } root && Directory.Exists(root)) _watcher = new LibraryWatcher(root, () => _ui.Post(_ => _ = ScanAsync(announce: false), null));
@@ -151,6 +155,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     {
         if (Root is not { } root) return;
         var ct = _rootLifetime.Token;
+        IReadOnlyList<string> found = [];
         await _status.RunAsync(announce ? "Lettura della cartella di lavoro…" : null, async () =>
         {
             await _scanGate.WaitAsync(ct);
@@ -168,6 +173,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
                 Archives = [.. scan.Archives.Where(a => NameNormalizer.ParseFolder(Path.GetFileNameWithoutExtension(a)).ThingId is not { } id || !known.Contains($"https://www.thingiverse.com/thing:{id}"))];
                 OnPropertyChanged(nameof(HasArchives));
                 OnPropertyChanged(nameof(ArchivesLabel));
+                found = scan.Archives;
                 Show(cards);
                 if (announce) _status.Message = scan.Unreadable.Count == 0 ? $"{scan.Projects.Count} progetti." : $"{scan.Projects.Count} progetti. {scan.Unreadable.Count} cartelle non leggibili.";
             }
@@ -176,7 +182,114 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
                 _scanGate.Release();
             }
         });
+        if (_settings.Current.AutoExtract && !ct.IsCancellationRequested && await ExtractAsync(found)) return;
         StartPreviews(root, ct);
+    }
+
+    /// <summary>Estrae gli ZIP di modelli senza chiedere nulla e li sposta nel Cestino. Restituisce vero se la libreria è cambiata ed è stata riletta.</summary>
+    private async Task<bool> ExtractAsync(IReadOnlyList<string> archives)
+    {
+        if (Root is not { } root) return false;
+        var pending = archives.Where(a => !_leftAlone.Contains(Identity(a))).ToLookup(IsReady);
+        if (pending[false].Any()) _ = RescanLaterAsync(_rootLifetime.Token);
+        if (!pending[true].Any()) return false;
+        var before = _status.Message;
+        var done = new List<string>();
+        var failures = new List<string>();
+        await RunExclusiveAsync(async () =>
+        {
+            await _status.RunAsync("Estrazione degli ZIP…", async () =>
+            {
+                foreach (var archive in pending[true])
+                {
+                    // Un'altra estrazione può averlo già elaborato durante l'attesa.
+                    if (!File.Exists(archive) || _leftAlone.Contains(Identity(archive))) continue;
+                    var identity = Identity(archive);
+                    var file = Path.GetFileName(archive);
+                    _status.Message = $"Estrazione di {file}…";
+                    try
+                    {
+                        var result = await Task.Run(() => ProjectImporter.HasModels(archive)
+                            ? _importer.ImportAutomatically(root, archive, LibraryScanner.Scan(root).Projects) : null);
+                        if (result is null)
+                        {
+                            _leftAlone.Add(identity);
+                            continue;
+                        }
+                        done.Add(!result.Merged ? $"{result.Name} in {result.Category}" : result.Added == 0 ? $"{result.Name} era già presente" : $"{result.Name}: {result.Added} file aggiunti");
+                        // L'importazione è completa: se il Cestino non risponde non va ripetuta.
+                        _leftAlone.Add(identity);
+                        RecycleBin.Send(archive);
+                        RemoveIfEmpty(root, Path.GetDirectoryName(archive)!);
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
+                    {
+                        _leftAlone.Add(identity);
+                        failures.Add($"{file}: {e.Message}");
+                    }
+                }
+            });
+        });
+        if (done.Count == 0 && failures.Count == 0)
+        {
+            _status.Message = before;
+            return false;
+        }
+        await RefreshAsync();
+        var summary = done.Count switch { 0 => "", 1 => $"ZIP estratto: {done[0]}. ", _ => $"ZIP estratti: {done.Count}. " };
+        _status.Message = failures.Count == 0 ? summary.Trim() : $"{summary}Non riusciti: {failures.Count}. {failures[0]}";
+        return true;
+
+        static (string, long, DateTime) Identity(string path)
+        {
+            var info = new FileInfo(path);
+            return info.Exists ? (info.FullName.ToUpperInvariant(), info.Length, info.LastWriteTimeUtc) : (path.ToUpperInvariant(), 0, default);
+        }
+    }
+
+    /// <summary>Toglie la cartella della libreria che conteneva solo ZIP ormai estratti.</summary>
+    private static void RemoveIfEmpty(string root, string folder)
+    {
+        try
+        {
+            if (folder.StartsWith(root.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase) && !Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* cartella aperta altrove: resta vuota, non è un errore */ }
+    }
+
+    /// <summary>Falso se un altro programma sta ancora scrivendo il file.</summary>
+    private static bool IsReady(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            return stream.Length > 0;
+        }
+        catch (FileNotFoundException) { return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    private async Task RescanLaterAsync(CancellationToken ct)
+    {
+        try { await Task.Delay(TimeSpan.FromSeconds(5), ct); }
+        catch (OperationCanceledException) { return; }
+        await ScanAsync(announce: false);
+    }
+
+    /// <summary>Esegue una modifica ai file della libreria da sola e con la sorveglianza sospesa.</summary>
+    public async Task RunExclusiveAsync(Func<Task> action)
+    {
+        await _fileGate.WaitAsync();
+        PauseWatching();
+        try
+        {
+            await action();
+        }
+        finally
+        {
+            ResumeWatching();
+            _fileGate.Release();
+        }
     }
 
     private static ProjectCard ToCard(Project project) => new(project, JsonSerializer.Serialize(project));
@@ -368,8 +481,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         if (dialog.ShowDialog() != true) return;
         var failures = new List<string>();
         var imported = 0;
-        PauseWatching();
-        await _status.RunAsync("Importazione…", async () =>
+        await RunExclusiveAsync(() => _status.RunAsync("Importazione…", async () =>
         {
             var used = UsedCategories;
             foreach (var item in dialog.Selected)
@@ -386,8 +498,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
                     failures.Add($"{Path.GetFileName(item.Source)}: {e.Message}");
                 }
             }
-        });
-        ResumeWatching();
+        }));
         await RefreshAsync();
         _status.Message = $"Importati: {imported}. Non riusciti: {failures.Count}.";
         if (failures.Count > 0) MessageBox.Show(string.Join("\n", failures.Take(15)), "Importazione", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -398,9 +509,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         _downloads?.Dispose();
         _downloads = null;
         if (_settings.Current.WatchDownloads && Directory.Exists(DownloadsWatcher.DefaultFolder))
-            _downloads = new DownloadsWatcher(DownloadsWatcher.DefaultFolder, path => _ui.Post(_ =>
+            _downloads = new DownloadsWatcher(DownloadsWatcher.DefaultFolder, _settings.Current.WatchDownloadsSince ?? DateTime.UtcNow, path => _ui.Post(_ =>
             {
-                if (Root is not null) _ = ImportAsync([path]);
+                _ = ExtractAsync([path]);
             }, null));
     }
 

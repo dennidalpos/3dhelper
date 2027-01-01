@@ -14,6 +14,23 @@ namespace ThreeDHelper.Ui.ViewModels;
 
 public sealed record PreviewTile(string Label, ImageSource? Image);
 
+/// <summary>Un modello del progetto nella striscia di miniature.</summary>
+public sealed partial class VariantTile(ProjectFile file) : ObservableObject
+{
+    public ProjectFile File { get; } = file;
+    public string Name { get; } = Path.GetFileNameWithoutExtension(file.RelativePath);
+    /// <summary>Sottocartella, senza quella standard "files" comune a tutti.</summary>
+    public string Group { get; } = (Path.GetDirectoryName(file.RelativePath) ?? "") switch
+    {
+        var d when d.Equals("files", StringComparison.OrdinalIgnoreCase) => "",
+        var d when d.StartsWith("files\\", StringComparison.OrdinalIgnoreCase) => d[6..],
+        var d => d,
+    };
+    public string ToolTip => File.RelativePath;
+    [ObservableProperty] public partial ImageSource? Thumbnail { get; set; }
+    [ObservableProperty] public partial string? Problem { get; set; }
+}
+
 public sealed record UnitChoice(string Label, UnitConversion Value);
 
 public sealed partial class DetailViewModel : ObservableObject, IDisposable
@@ -27,6 +44,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     private readonly SettingsStore _settings;
     private readonly StatusViewModel _status;
     private CancellationTokenSource _load = new();
+    private readonly CancellationTokenSource _lifetime = new();
     private int _editVersion;
     private readonly bool _ready;
 
@@ -44,13 +62,17 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         Favorite = m.Favorite;
         IncludeSubfolders = m.IncludeSubfolders;
         Models = [.. project.Models];
+        Variants = [.. Models.Select(f => new VariantTile(f))];
         _ready = true;
         SelectedFile = Models.FirstOrDefault(f => f.RelativePath == file) ?? Models.FirstOrDefault();
+        _ = LoadThumbnailsAsync(_lifetime.Token);
     }
 
     public Project Project { get; }
     public string Folder => Path.Combine(_root, Project.RelativePath);
     public IReadOnlyList<ProjectFile> Models { get; }
+    public IReadOnlyList<VariantTile> Variants { get; }
+    public string VariantsLabel => Models.Count == 1 ? "1 modello" : $"{Models.Count} modelli";
     public IReadOnlyList<ProjectFile> OtherFiles => [.. Project.Files.Where(f => f.Kind != FileKind.Model)];
     public string OtherFilesLabel => $"Altri file ({OtherFiles.Count})";
     public IReadOnlyList<string> Categories => _library.Categories;
@@ -109,6 +131,25 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     {
         RotateX = (float)RotateX, RotateY = (float)RotateY, RotateZ = (float)RotateZ, ScalePercent = (float)ScalePercent, Units = Unit, Center = Center, DropToBed = DropToBed,
     };
+
+    private async Task LoadThumbnailsAsync(CancellationToken ct)
+    {
+        try
+        {
+            foreach (var tile in Variants)
+            {
+                // Fuori dal thread dell'interfaccia: un progetto può avere decine di modelli.
+                var (image, problem) = await Task.Run(async () =>
+                {
+                    var info = await _previews.GetAsync(Path.Combine(Folder, tile.File.RelativePath), ct);
+                    return (info.Hash is null ? null : Shell.LoadImage(_previews.PathFor(info.Hash, PreviewView.Isometric), 176), info.Error);
+                }, ct);
+                if (ct.IsCancellationRequested) return;
+                (tile.Thumbnail, tile.Problem) = (image, problem);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
 
     private async Task LoadAsync(ProjectFile? file)
     {
@@ -260,6 +301,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        _lifetime.Cancel();
         _load.Cancel();
         Mesh = null;
     }

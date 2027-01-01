@@ -1,12 +1,13 @@
 namespace ThreeDHelper.Infrastructure.Import;
 
-/// <summary>Segnala i nuovi ZIP completi nella cartella Download. Non li apre e non li sposta.</summary>
+/// <summary>Segnala gli ZIP completi arrivati nella cartella Download, anche quelli scaricati mentre l'app era chiusa. Non li apre e non li sposta.</summary>
 public sealed class DownloadsWatcher : IDisposable
 {
     private readonly FileSystemWatcher _watcher;
     private readonly Action<string> _found;
 
-    public DownloadsWatcher(string folder, Action<string> found)
+    /// <param name="since">Gli ZIP già presenti prima di questo momento (UTC) vengono ignorati.</param>
+    public DownloadsWatcher(string folder, DateTime since, Action<string> found)
     {
         _found = found;
         _watcher = new FileSystemWatcher(folder, "*.zip") { NotifyFilter = NotifyFilters.FileName };
@@ -14,6 +15,7 @@ public sealed class DownloadsWatcher : IDisposable
         // I browser scaricano con un nome provvisorio e rinominano alla fine.
         _watcher.Renamed += (_, e) => _ = NotifyWhenReady(e.FullPath);
         _watcher.EnableRaisingEvents = true;
+        foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*.zip").Where(f => f.CreationTimeUtc >= since)) _ = NotifyWhenReady(file.FullName);
     }
 
     public static string DefaultFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");

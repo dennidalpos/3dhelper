@@ -14,6 +14,7 @@ public class LibraryTests
     [InlineData("BTicino_Magic_503__5868687", "BTicino Magic 503", 5868687L)]
     [InlineData("Battery+dispenser+dual+_+AAA+&+AA", "Battery dispenser dual AAA & AA", null)]
     [InlineData("NUC5PPYB_V1", "NUC5PPYB V1", null)]
+    [InlineData("Lucas Vase Series - 4068951 (1)", "Lucas Vase Series", 4068951L)]
     [InlineData("12345678", "12345678", null)]
     [InlineData("CON", "_CON", null)]
     [InlineData("com1.stl", "_com1.stl", null)]
@@ -25,7 +26,7 @@ public class LibraryTests
     public void Long_names_are_limited() => Assert.True(NameNormalizer.Clean(new string('a', 300)).Length <= NameNormalizer.MaxLength);
 
     [Theory]
-    [InlineData("Soap Dispenser", "Casa")]
+    [InlineData("Soap Dispenser", "Bagno")]
     [InlineData("USB Cord Storage", "Elettronica")]
     [InlineData("Baby vase", "vasi")]
     [InlineData("Qwerty", "Altro")]
@@ -67,6 +68,42 @@ public class LibraryTests
         Assert.Equal(2, LibraryScanner.Scan(temp.Library).Projects.Count);
         MetadataStore.Write(Path.Combine(temp.Library, "robot"), new ProjectMetadata { IncludeSubfolders = true });
         Assert.Equal(2, Assert.Single(LibraryScanner.Scan(temp.Library).Projects).Files.Count);
+    }
+
+    [Fact]
+    public void Folders_added_to_a_saved_project_are_variants()
+    {
+        using var temp = new TempFolder();
+        temp.AddModel(@"Vasi\robot\files\a.stl");
+        temp.AddModel(@"Vasi\robot\versione 2\b.stl");
+        MetadataStore.Write(Path.Combine(temp.Library, @"Vasi\robot"), new ProjectMetadata { Name = "robot" });
+        Assert.Equal(2, Assert.Single(LibraryScanner.Scan(temp.Library).Projects).Files.Count);
+        // Un progetto salvato più in basso resta separato.
+        MetadataStore.Write(Path.Combine(temp.Library, @"Vasi\robot\versione 2"), new ProjectMetadata { Name = "due" });
+        Assert.Equal(2, LibraryScanner.Scan(temp.Library).Projects.Count);
+    }
+
+    [Theory]
+    [InlineData("Toothbrush holder and soap dispenser", "Bagno")]
+    [InlineData("Spiral Vase - Wave decor", "Vasi")]
+    [InlineData("Paper Towel Holder", "Cucina")]
+    [InlineData("Vase mode Christmas tree baubles", "Natale")]
+    [InlineData("USB Cord Storage Organizers", "Elettronica")]
+    [InlineData("Zip Tie Storage", "Stampante e utensili")]
+    [InlineData("Stackable Box V4", "Contenitori")]
+    [InlineData("BTicino Magic 503", "Placche elettriche")]
+    [InlineData("Coin Organizer", "Monete")]
+    [InlineData("Lid holder for pots and pans", "Cucina")]
+    [InlineData("Geometric Pot", "Vasi")]
+    [InlineData("Stackable Box 80x64mm (Vase Mode)", "Contenitori")]
+    public void Default_scheme_is_suggested(string name, string expected) => Assert.Equal(expected, CategorySuggester.Suggest(name, [], []));
+
+    [Fact]
+    public void File_names_help_only_when_the_name_says_nothing()
+    {
+        Assert.Equal("Vasi", CategorySuggester.Suggest("#300", [], [], ["VaseV300"]));
+        Assert.Equal("Lampade", CategorySuggester.Suggest("Lamp", [], [], ["VaseV300"]));
+        Assert.Equal("vasi", CategorySuggester.Suggest("Nice vases", [], ["vasi"]));
     }
 
     [Fact]

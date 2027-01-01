@@ -4,12 +4,16 @@ App per Windows che organizza la cartella dei progetti per stampa 3D: indicizza,
 
 ## Cosa fa
 
-- **Libreria:** albero delle categorie, miniature, ricerca per nome, tag, autore, note o file. La lettura non modifica nulla.
+- **Libreria:** albero delle categorie, miniature, ricerca per nome, tag, autore, note o file. La lettura non modifica i progetti.
+- **Varianti:** ogni progetto mostra i suoi modelli in una striscia di miniature che scorre con la rotella; un clic apre quello scelto nel viewer. Le sottocartelle aggiunte a un progetto già ordinato sono varianti dello stesso progetto.
 - **Anteprime:** quattro viste per ogni STL, 3MF e OBJ, create in background, e viewer 3D interattivo.
 - **Riordino:** mostra dove andrà ogni file, applica solo ciò che confermi e si può annullare.
-- **Importazione:** ZIP, modelli e cartelle, anche per trascinamento. Gli originali restano, salvo richiesta di spostare gli ZIP nel Cestino. Se lo attivi in Impostazioni, l'app propone l'import degli ZIP che arrivano in Download.
+- **ZIP automatici:** uno ZIP con almeno un STL, 3MF o OBJ trovato nella cartella di lavoro viene estratto nella categoria adatta e poi spostato nel Cestino. Se il progetto c'è già, si aggiungono solo i file mancanti. In Impostazioni puoi disattivarlo o estenderlo ai nuovi ZIP che arrivano in Download. Gli ZIP senza modelli o danneggiati restano dove sono.
+- **Importazione manuale:** ZIP, modelli e cartelle, anche per trascinamento. Gli originali restano, salvo richiesta di spostare gli ZIP nel Cestino.
 - **Modifica STL:** rotazione, scala, pollici/mm, appoggio sul piano e centratura, sempre in una nuova copia `nome modificato.stl`.
 - **Thingiverse:** ricerca nel browser e import dello ZIP scaricato. La ricerca diretta con token personale, salvato in Gestione credenziali di Windows, è per ora bloccata dal sito (vedi [Limiti noti](#limiti-noti)).
+
+Categorie proposte: Bagno, Bambini, Casa, Contenitori, Cucina, Elettronica, Lampade, Monete, Natale, Placche elettriche, Stampante e utensili, Vasi e Altro. La scelta usa nome e tag, poi i nomi dei modelli; uno ZIP messo nella cartella di una categoria in uso resta in quella. Le regole sono in `CategorySuggester.cs`.
 
 Struttura di un progetto riordinato:
 
@@ -37,7 +41,7 @@ dotnet run --project src/ThreeDHelper.App
 | `src/ThreeDHelper.App` | Interfaccia WPF (MVVM) |
 | `tests/ThreeDHelper.Tests` | Test xUnit |
 
-I test xUnit non coprono l'interfaccia: messaggi di stato e chiusura dell'app vanno provati a mano, anche chiudendo da una scheda diversa da Libreria dopo aver aperto un modello.
+I test xUnit non coprono l'interfaccia: miniature, messaggi di stato e chiusura dell'app vanno provati a mano, anche chiudendo da una scheda diversa da Libreria dopo aver aperto un modello.
 
 Un nuovo sito di modelli è una nuova implementazione di `IModelSource`.
 
