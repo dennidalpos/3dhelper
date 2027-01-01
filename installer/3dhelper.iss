@@ -1,6 +1,10 @@
-; Installer per utente, senza diritti di amministratore. Si crea con tools\build-installer.ps1.
+; Installer per utente, senza diritti di amministratore. Si crea con build\build-installer.ps1.
 #ifndef AppVersion
-  #error Avvia tools\build-installer.ps1
+  #error Avvia build\build-installer.ps1
+#endif
+; Suffisso del nome file per il numero build (es. -build.12); vuoto se non passato.
+#ifndef BuildSuffix
+  #define BuildSuffix ""
 #endif
 
 [Setup]
@@ -15,7 +19,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\artifacts\installer
-OutputBaseFilename=3dhelper-{#AppVersion}-setup
+OutputBaseFilename=3dhelper-{#AppVersion}{#BuildSuffix}-setup
 SetupIconFile=..\src\ThreeDHelper.App\Assets\3dhelper.ico
 UninstallDisplayIcon={app}\3dhelper.exe
 Compression=lzma2

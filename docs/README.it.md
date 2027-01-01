@@ -66,10 +66,10 @@ dotnet test 3dhelper.slnx --filter Category=Real
 Con Inno Setup 7 installato:
 
 ```powershell
-./tools/build-installer.ps1
+./build/build-installer.ps1
 ```
 
-Il setup è in `artifacts\installer`; la versione si imposta in `Directory.Build.props`. Non è firmato: SmartScreen può mostrare un avviso.
+Il setup è in `artifacts\installer`, con il nome che include versione e numero build incrementale (`3dhelper-0.4.1-build.N-setup.exe`); a ogni run resta solo l'ultimo e i vecchi vengono rimossi. La versione si imposta in `Directory.Build.props`. Non è firmato: SmartScreen può mostrare un avviso.
 
 Si installa per il solo utente, senza diritti di amministratore. Per aggiornare, chiudi l'app e avvia il nuovo setup: impostazioni, anteprime e registro dei riordini restano, anche dopo la disinstallazione.
 
