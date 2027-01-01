@@ -9,6 +9,7 @@
             <StatusBarItem DockPanel.Dock="Right">
                 <ProgressBar Width="120" IsIndeterminate="{Binding Status.IsBusy}" Visibility="{Binding Status.IsBusy, Converter={StaticResource BoolToVisible}}" AutomationProperties.Name="Operazione in corso" />
             </StatusBarItem>
+            <StatusBarItem DockPanel.Dock="Right"><TextBlock Text="{Binding Status.PreviewProgress}" /></StatusBarItem>
             <StatusBarItem><TextBlock Text="{Binding Status.Message}" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" /></StatusBarItem>
         </StatusBar>
         <TabControl>

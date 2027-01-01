@@ -9,18 +9,21 @@ public sealed partial class StatusViewModel : ObservableObject
     [ObservableProperty] public partial string Message { get; set; } = "";
     [ObservableProperty] public partial bool IsBusy { get; set; }
 
-    /// <summary>Esegue un'operazione mostrando gli errori previsti nella barra invece di interrompere l'app.</summary>
-    public async Task RunAsync(string message, Func<Task> action)
+    /// <summary>Avanzamento delle anteprime, separato da <see cref="Message"/> per non coprire esiti ed errori.</summary>
+    [ObservableProperty] public partial string PreviewProgress { get; set; } = "";
+
+    /// <summary>Esegue un'operazione mostrando gli errori previsti nella barra invece di interrompere l'app.
+    /// Senza messaggio lavora in silenzio: lascia quello presente, a meno di errori.</summary>
+    public async Task RunAsync(string? message, Func<Task> action)
     {
-        IsBusy = true;
-        Message = message;
+        if (message is not null) (IsBusy, Message) = (true, message);
         try
         {
             await action();
         }
         catch (OperationCanceledException)
         {
-            Message = "Operazione annullata.";
+            if (message is not null) Message = "Operazione annullata.";
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException
             or NotSupportedException or System.ComponentModel.Win32Exception or Core.Sources.SourceException)
@@ -29,7 +32,7 @@ public sealed partial class StatusViewModel : ObservableObject
         }
         finally
         {
-            IsBusy = false;
+            if (message is not null) IsBusy = false;
         }
     }
 }

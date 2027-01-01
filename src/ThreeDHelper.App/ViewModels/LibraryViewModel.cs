@@ -140,20 +140,23 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     public void ResumeWatching()
     {
         PauseWatching();
-        if (Root is { } root && Directory.Exists(root)) _watcher = new LibraryWatcher(root, () => _ui.Post(_ => _ = RefreshAsync(), null));
+        if (Root is { } root && Directory.Exists(root)) _watcher = new LibraryWatcher(root, () => _ui.Post(_ => _ = ScanAsync(announce: false), null));
     }
 
     [RelayCommand]
-    public async Task RefreshAsync()
+    public Task RefreshAsync() => ScanAsync(announce: true);
+
+    /// <summary>La riscansione avviata dalla sorveglianza non annuncia nulla, così non copre l'esito di altre operazioni.</summary>
+    private async Task ScanAsync(bool announce)
     {
         if (Root is not { } root) return;
         var ct = _rootLifetime.Token;
-        await _status.RunAsync("Lettura della cartella di lavoro…", async () =>
+        await _status.RunAsync(announce ? "Lettura della cartella di lavoro…" : null, async () =>
         {
             await _scanGate.WaitAsync(ct);
             try
             {
-                var progress = new Progress<int>(n => { if (_status.IsBusy) _status.Message = $"Lettura della cartella di lavoro: {n} progetti…"; });
+                var progress = new Progress<int>(n => { if (announce && _status.IsBusy) _status.Message = $"Lettura della cartella di lavoro: {n} progetti…"; });
                 var (scan, cards) = await Task.Run(() =>
                 {
                     var result = LibraryScanner.Scan(root, progress, ct);
@@ -166,7 +169,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(HasArchives));
                 OnPropertyChanged(nameof(ArchivesLabel));
                 Show(cards);
-                _status.Message = scan.Unreadable.Count == 0 ? $"{scan.Projects.Count} progetti." : $"{scan.Projects.Count} progetti. {scan.Unreadable.Count} cartelle non leggibili.";
+                if (announce) _status.Message = scan.Unreadable.Count == 0 ? $"{scan.Projects.Count} progetti." : $"{scan.Projects.Count} progetti. {scan.Unreadable.Count} cartelle non leggibili.";
             }
             finally
             {
@@ -305,7 +308,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     private void StartPreviews(string root, CancellationToken lifetime)
     {
-        _previewRun?.Cancel();
+        StopPreviews();
         var run = _previewRun = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
         _ = CreatePreviewsAsync(root, [.. Cards], run.Token);
     }
@@ -327,8 +330,8 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
                 _ui.Post(_ =>
                 {
                     if (item.Card is { } card) (card.Thumbnail, card.Problem) = (image, info.Error);
-                    if (!_status.IsBusy && !ct.IsCancellationRequested && (n % 10 == 0 || n == work.Count))
-                        _status.Message = n == work.Count ? $"{Cards.Count} progetti, anteprime aggiornate." : $"Anteprime: {n} di {work.Count}";
+                    if (!ct.IsCancellationRequested && (n % 10 == 0 || n == work.Count))
+                        _status.PreviewProgress = n == work.Count ? "" : $"Anteprime: {n} di {work.Count}";
                 }, null);
             });
         }
@@ -338,7 +341,11 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Interrompe le anteprime, che altrimenti leggerebbero file in movimento.</summary>
-    public void StopPreviews() => _previewRun?.Cancel();
+    public void StopPreviews()
+    {
+        _previewRun?.Cancel();
+        _status.PreviewProgress = "";
+    }
 
     [RelayCommand]
     private async Task ImportFilesAsync()
