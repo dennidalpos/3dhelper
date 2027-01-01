@@ -103,7 +103,7 @@ View-model tests cover status messages, unsaved edits, favorites, filters, new-f
 - The proposed category can be wrong: correct it in the project's **Scheda** tab, then use **Riordina**.
 - Duplicates without a source address are recognized only after the previews have been created. An incomplete copy is reported only if all its models, at least two, are also in the other copy.
 - **Annulla unificazione…** is available for 30 days, as long as the copies are still in the Recycle Bin and the project hasn't been moved. Copies on USB sticks and network folders, which usually have no Recycle Bin, can be kept but not removed by **Unifica…**.
-- On those same drives, **Elimina… → Sposta nel Cestino** and moving the originals after an import can delete for good: Windows decides whether to warn you.
+- On those same drives **Elimina…** can only delete permanently, with the second confirmation, and the originals of an import stay where they are.
 
 ## License
 

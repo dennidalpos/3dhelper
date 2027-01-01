@@ -768,6 +768,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         if (items.Any(i => i.InLibrary is not null) && !await ConfirmLeaveAsync()) return;
         var done = new List<string>();
         var failures = new List<string>();
+        var kept = 0; // originali rimasti al loro posto perché il disco non ha il Cestino
         StopPreviews();
         using var stop = _status.AllowStop(items.Count);
         await RunExclusiveAsync(() => _status.RunAsync("Importazione…", async () =>
@@ -778,7 +779,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
                 _status.Message = $"Importazione di {item.Name}…";
                 try
                 {
-                    done.Add(await Task.Run(() => ApplyOne(item.Root.Length > 0 ? item.Root : primary, item, recycle)));
+                    var canRecycle = recycle && await Task.Run(() => HasRecycleBin(item.Source));
+                    done.Add(await Task.Run(() => ApplyOne(item.Root.Length > 0 ? item.Root : primary, item, canRecycle)));
+                    if (recycle && !canRecycle && !item.IsTemporary && item.InLibrary is null) kept++;
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
                 {
@@ -791,6 +794,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         ShowUndo();
         var summary = done.Count switch { 0 => "", 1 => $"Importato: {done[0]}. ", _ => $"Importati {Labels.Projects(done.Count)}. " };
         if (items.Count - done.Count - failures.Count is > 0 and var left) summary = $"Importazione interrotta. {summary}{(left == 1 ? "Un elemento non è stato importato" : $"{left} elementi non sono stati importati")}: i file sono rimasti dov'erano. ";
+        if (kept > 0) summary += kept == 1 ? "L'originale resta al suo posto: il suo disco non ha il Cestino. " : $"{kept} originali restano al loro posto: il loro disco non ha il Cestino. ";
         if (failures.Count == 0) _status.Message = summary.Trim();
         else _status.ShowProblem($"{summary}Non riusciti: {failures.Count}.");
         if (failures.Count > 0) MessageDialog.ShowProblems("Elementi non importati", failures);
@@ -811,13 +815,13 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         }
         var result = _importer.Add(root, item.Source, projects, item.Category, item.Extra);
         var folder = Path.Combine(root, result.RelativePath);
-        // Il registro si scrive prima del Cestino: un'interruzione resta annullabile. Dove il Cestino manca, l'originale non si può promettere.
+        // Il registro si scrive prima del Cestino: un'interruzione resta annullabile.
         if (!result.Merged || result.Added > 0)
             UnifyLog.Save(_unifyLog.NewFile(), new Unification
             {
                 Root = root, RelativePath = result.RelativePath, IsImport = true, Created = !result.Merged,
                 Added = result.Merged ? [.. result.AddedFiles.Select(f => UnifyLog.Describe(folder, Path.Combine(folder, f)))] : UnifyLog.FilesIn(folder),
-                Recycled = recycle && !item.IsTemporary && HasRecycleBin(item.Source) ? [Path.GetFullPath(item.Source)] : [],
+                Recycled = recycle && !item.IsTemporary ? [Path.GetFullPath(item.Source)] : [],
             });
         // L'importazione è completa: se il Cestino non risponde non va riproposta.
         _inbox.MarkSeen([item.Source]);
@@ -858,11 +862,11 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
                     foreach (var file in project.Files) Remove(Path.Combine(folder, file.RelativePath), permanent);
                     var metadata = Path.Combine(folder, FileKinds.MetadataFolder);
                     if (permanent && Directory.Exists(metadata)) Directory.Delete(metadata, recursive: true);
-                    else if (Directory.Exists(metadata)) Recycle(metadata);
+                    else if (Directory.Exists(metadata)) RecycleSafely(metadata);
                     if (project.RelativePath.Length > 0) RemoveIfEmpty(project.Root, folder);
                 }
                 else if (permanent) Directory.Delete(folder, recursive: true);
-                else Recycle(folder);
+                else RecycleSafely(folder);
             });
             done = true;
         }));
@@ -887,7 +891,14 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private void Remove(string file, bool permanent)
     {
         if (permanent) File.Delete(file);
-        else Recycle(file);
+        else RecycleSafely(file);
+    }
+
+    /// <summary>Dove il Cestino manca Windows eliminerebbe per sempre: meglio fermarsi prima.</summary>
+    private void RecycleSafely(string path)
+    {
+        if (!HasRecycleBin(path)) throw new IOException($"Questo disco non ha il Cestino: {path} andrebbe perso. Non è stato eliminato.");
+        Recycle(path);
     }
 
     /// <summary>Elimina un solo file. Il progetto resta con gli altri, anche se era l'ultimo modello.</summary>

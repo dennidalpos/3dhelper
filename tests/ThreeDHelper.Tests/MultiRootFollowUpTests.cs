@@ -1,6 +1,7 @@
 using ThreeDHelper.Core.Library;
 using ThreeDHelper.Infrastructure;
 using ThreeDHelper.Infrastructure.Library;
+using ThreeDHelper.Ui.Controls;
 using ThreeDHelper.Ui.ViewModels;
 using ThreeDHelper.Ui.Views;
 
@@ -479,6 +480,50 @@ public class MultiRootFollowUpTests
         await app.Library.Detail!.DeleteFileCommand.ExecuteAsync(app.Library.Detail.Models[0]);
         Assert.Equal(["b"], app.Library.Detail!.Variants.Select(v => v.Name));
         Assert.False(File.Exists(Path.Combine(app.Temp.Library, @"casa\gancio\a.stl")));
+    });
+
+    [Fact]
+    public Task Without_a_recycle_bin_deletion_is_only_permanent() => Wpf.RunAsync(async () =>
+    {
+        using var hooks = new DialogHooks();
+        using var app = await OpenTwoAsync(t => { t.AddModel(@"casa\gancio\a.stl"); t.AddModel(@"casa\gancio\b.stl"); });
+        app.Library.HasRecycleBin = _ => false;
+        app.Library.Recycle = _ => Assert.Fail("Il Cestino non va usato");
+        var asked = new List<(string Title, string Yes, string? No)>();
+        bool? second = null;
+        MessageDialog.AskHook = (title, _, yes, no) => { asked.Add((title, yes, no)); return title == "Elimina definitivamente" ? second : true; };
+        app.Library.SelectedCard = app.Library.Cards[0];
+        // Senza la seconda conferma non cambia nulla.
+        await app.Library.Detail!.DeleteFileCommand.ExecuteAsync(app.Library.Detail.Models[0]);
+        await app.Library.Detail!.DeleteCommand.ExecuteAsync(null);
+        Assert.Equal(["Eliminare il file", "Elimina definitivamente", "Eliminare il progetto", "Elimina definitivamente"], asked.Select(a => a.Title));
+        Assert.All(asked, a => Assert.Equal(("Elimina definitivamente", null), (a.Yes, a.No)));
+        Assert.Equal(2, app.Library.Cards[0].ModelCount);
+        second = true;
+        await app.Library.Detail!.DeleteFileCommand.ExecuteAsync(app.Library.Detail.Models[0]);
+        Assert.Contains("Eliminato definitivamente: a.stl", app.Status.Message);
+        // Anche se qualcuno chiedesse il Cestino, il file resta.
+        await app.Library.DeleteProjectAsync(app.Library.Cards[0].Project, permanent: false);
+        Assert.Contains("non ha il Cestino", app.Status.Message);
+        Assert.True(File.Exists(Path.Combine(app.Temp.Library, @"casa\gancio\b.stl")));
+        app.Library.SelectedCard = app.Library.Cards[0];
+        await app.Library.Detail!.DeleteCommand.ExecuteAsync(null);
+        Assert.Empty(app.Library.Cards);
+    });
+
+    [Fact]
+    public Task Without_a_recycle_bin_an_import_leaves_the_original() => Wpf.RunAsync(async () =>
+    {
+        using var hooks = new DialogHooks();
+        using var app = await OpenTwoAsync(_ => { });
+        var zip = MakeZip(app, "gancio.zip", "a.stl", Shapes.BinaryStl(Shapes.Box(1, 2, 3)));
+        app.Library.HasRecycleBin = path => path != zip;
+        app.Library.Recycle = _ => Assert.Fail("Il Cestino non va usato");
+        await ImportAsync(app, zip);
+        Assert.True(File.Exists(zip));
+        Assert.Contains("Importato: ", app.Status.Message);
+        Assert.Contains("L'originale resta al suo posto", app.Status.Message);
+        Assert.Empty(app.Library.Detail!.Unified!.Recycled);
     });
 
     [Fact]

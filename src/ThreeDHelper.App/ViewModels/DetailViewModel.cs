@@ -384,14 +384,28 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     {
         var files = Labels.Count(Project.Files.Count, "file", "file");
         var what = Project.RelativePath.Length == 0 ? $"I file sciolti nella cartella principale ({files})" : $"«{Project.Name}» ({files})";
-        var answer = MessageDialog.Ask("Eliminare il progetto",
-            $"{what}.\nSpostare nel Cestino, dove resta recuperabile, oppure eliminare definitivamente dal disco?",
-            "Sposta nel Cestino", "Elimina definitivamente");
-        if (answer is null) return;
-        if (answer == false && MessageDialog.Ask("Elimina definitivamente",
-            $"{what} verrà cancellato dal disco senza passare dal Cestino.\nL'operazione non può essere annullata.", "Elimina definitivamente", danger: true) != true) return;
-        await _library.DeleteProjectAsync(Project, permanent: answer == false);
+        if (AskPermanent("Eliminare il progetto", $"{what}.", what) is { } permanent) await _library.DeleteProjectAsync(Project, permanent);
     });
+
+    /// <summary>Dove il Cestino manca non lo propone: resta solo l'eliminazione definitiva, sempre con la seconda conferma.</summary>
+    /// <returns>Vero se definitiva, falso se nel Cestino, null se l'utente rinuncia.</returns>
+    private bool? AskPermanent(string title, string intro, string what)
+    {
+        const string forever = "Elimina definitivamente";
+        bool permanent;
+        if (_library.HasRecycleBin(Project.Root))
+        {
+            if (MessageDialog.Ask(title, $"{intro}\nSpostare nel Cestino, dove resta recuperabile, oppure eliminare definitivamente dal disco?", "Sposta nel Cestino", forever) is not { } recycle) return null;
+            permanent = !recycle;
+        }
+        else
+        {
+            if (MessageDialog.Ask(title, $"{intro}\nQuesto disco non ha il Cestino: si può solo eliminare definitivamente.", forever, danger: true) != true) return null;
+            permanent = true;
+        }
+        if (permanent && MessageDialog.Ask(forever, $"{what} verrà cancellato dal disco senza passare dal Cestino.\nL'operazione non può essere annullata.", forever, danger: true) != true) return null;
+        return permanent;
+    }
 
     private bool CanDeleteFile(ProjectFile? file) => IsAvailable && file is not null;
 
@@ -408,14 +422,9 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         }
         var name = $"«{file.RelativePath}»";
         var last = file.Kind == FileKind.Model && Models.Count == 1 ? "\nÈ l'ultimo modello: il progetto resta con gli altri file." : "";
-        var answer = MessageDialog.Ask("Eliminare il file",
-            $"{name} di «{Project.Name}».{last}\nSpostare nel Cestino, dove resta recuperabile, oppure eliminare definitivamente dal disco?",
-            "Sposta nel Cestino", "Elimina definitivamente");
-        if (answer is null) return;
-        if (answer == false && MessageDialog.Ask("Elimina definitivamente",
-            $"{name} verrà cancellato dal disco senza passare dal Cestino.\nL'operazione non può essere annullata.", "Elimina definitivamente", danger: true) != true) return;
+        if (AskPermanent("Eliminare il file", $"{name} di «{Project.Name}».{last}", name) is not { } permanent) return;
         // La rilettura ricarica il pannello: prima si decide delle modifiche in corso.
-        if (await _library.ConfirmLeaveAsync()) await _library.DeleteFileAsync(Project, file, permanent: answer == false);
+        if (await _library.ConfirmLeaveAsync()) await _library.DeleteFileAsync(Project, file, permanent);
     }
 
     private bool CanUnify => IsAvailable && Copies.Any(c => _library.IsAvailable(c.Project));
