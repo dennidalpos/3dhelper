@@ -84,7 +84,7 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
         }
     }
 
-    internal static string SafePath(string root, string relative)
+    public static string SafePath(string root, string relative)
     {
         var invalid = Path.GetInvalidFileNameChars();
         var parts = relative.Split('\\');

@@ -38,6 +38,7 @@ public sealed class LibraryIndex
                 CREATE TABLE projects(root TEXT NOT NULL COLLATE NOCASE, path TEXT NOT NULL COLLATE NOCASE, json TEXT NOT NULL, PRIMARY KEY(root, path));
                 CREATE TABLE previews(path TEXT PRIMARY KEY COLLATE NOCASE, size INTEGER NOT NULL, modified INTEGER NOT NULL,
                     hash TEXT, triangles INTEGER NOT NULL, x REAL NOT NULL, y REAL NOT NULL, z REAL NOT NULL, error TEXT);
+                CREATE INDEX previews_hash ON previews(hash);
                 PRAGMA user_version = {SchemaVersion};
                 """);
     }
@@ -85,6 +86,20 @@ public sealed class LibraryIndex
         command.Parameters.AddWithValue("$path", path);
         command.Parameters.AddWithValue("$size", size);
         command.Parameters.AddWithValue("$modified", modifiedUtc.Ticks);
+        return ReadPreview(command);
+    }
+
+    public PreviewInfo? FindPreviewByHash(string hash)
+    {
+        using var db = Open();
+        using var command = db.CreateCommand();
+        command.CommandText = "SELECT hash, triangles, x, y, z, error FROM previews WHERE hash = $hash AND error IS NULL LIMIT 1";
+        command.Parameters.AddWithValue("$hash", hash);
+        return ReadPreview(command);
+    }
+
+    private static PreviewInfo? ReadPreview(SqliteCommand command)
+    {
         using var r = command.ExecuteReader();
         return r.Read()
             ? new PreviewInfo(r.IsDBNull(0) ? null : r.GetString(0), r.GetInt32(1), r.GetFloat(2), r.GetFloat(3), r.GetFloat(4), r.IsDBNull(5) ? null : r.GetString(5))

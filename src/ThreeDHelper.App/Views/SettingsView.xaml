@@ -1,0 +1,34 @@
+<UserControl x:Class="ThreeDHelper.Ui.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="16" MaxWidth="680" HorizontalAlignment="Left">
+            <TextBlock Style="{StaticResource Heading}" Text="Cartella di lavoro" />
+            <TextBlock Text="{Binding Library.Root, TargetNullValue='Non ancora scelta'}" Margin="0,4,0,8" TextWrapping="Wrap" />
+            <Button Content="Cambia cartella…" Command="{Binding Library.ChooseRootCommand}" />
+
+            <TextBlock Style="{StaticResource Heading}" Text="Slicer" Margin="0,24,0,0" />
+            <TextBlock Text="{Binding SlicerText, Mode=OneWay}" Margin="0,4,0,8" TextWrapping="Wrap" />
+            <WrapPanel>
+                <Button Content="Scegli programma…" Command="{Binding ChooseSlicerCommand}" Margin="0,0,8,0" />
+                <Button Content="Usa il predefinito" Command="{Binding ClearSlicerCommand}" />
+            </WrapPanel>
+
+            <TextBlock Style="{StaticResource Heading}" Text="Thingiverse" Margin="0,24,0,0" />
+            <TextBlock Text="{Binding TokenText, Mode=OneWay}" Margin="0,4,0,8" TextWrapping="Wrap" />
+            <PasswordBox x:Name="Token" Width="360" HorizontalAlignment="Left" AutomationProperties.Name="Token Thingiverse" />
+            <WrapPanel Margin="0,8,0,0">
+                <Button Content="Salva token" Click="OnSaveToken" Margin="0,0,8,0" />
+                <Button Content="Elimina token" Command="{Binding DeleteTokenCommand}" Margin="0,0,8,0" />
+                <Button Content="Come ottenerlo" Command="{Binding OpenDeveloperPageCommand}" />
+            </WrapPanel>
+
+            <TextBlock Style="{StaticResource Heading}" Text="Download" Margin="0,24,0,0" />
+            <CheckBox Content="Proponi l'importazione dei nuovi ZIP nella cartella Download" IsChecked="{Binding WatchDownloads}" Margin="0,4,0,0" />
+
+            <TextBlock Style="{StaticResource Heading}" Text="Informazioni" Margin="0,24,0,0" />
+            <TextBlock Text="{Binding Version, StringFormat='3dhelper {0}', Mode=OneTime}" Margin="0,4,0,0" />
+            <TextBlock Text="{Binding DataFolder, StringFormat='Indice e anteprime: {0}', Mode=OneTime}" TextWrapping="Wrap" Opacity="0.7" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

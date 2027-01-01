@@ -7,6 +7,9 @@ public enum PreviewView { Isometric, Front, Side, Top }
 /// <summary>Renderer su CPU: z-buffer, ombreggiatura piatta, sfondo trasparente.</summary>
 public static class PreviewRenderer
 {
+    /// <summary>Da aumentare quando cambia l'aspetto delle immagini, così la cache si rinnova.</summary>
+    public const int Version = 2;
+
     private const int Supersample = 2;
     private static readonly Vector3 BaseColor = new(92, 160, 222);
 
@@ -19,19 +22,20 @@ public static class PreviewRenderer
         Array.Fill(depth, float.NegativeInfinity);
         var shade = new float[n * n];
 
-        var c = mesh.Bounds.Center;
-        float extentX = 1e-6f, extentY = 1e-6f;
-        var half = mesh.Bounds.Size / 2;
-        for (var i = 0; i < 8; i++)
+        // Inquadra la sagoma reale, non il parallelepipedo che la contiene.
+        var v = mesh.Vertices;
+        var low = new Vector2(float.MaxValue);
+        var high = new Vector2(float.MinValue);
+        foreach (var p in v)
         {
-            var corner = half * new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1);
-            extentX = MathF.Max(extentX, MathF.Abs(Vector3.Dot(corner, right)));
-            extentY = MathF.Max(extentY, MathF.Abs(Vector3.Dot(corner, up)));
+            var q = new Vector2(Vector3.Dot(p, right), Vector3.Dot(p, up));
+            low = Vector2.Min(low, q);
+            high = Vector2.Max(high, q);
         }
-        var scale = n * 0.46f / MathF.Max(extentX, extentY);
+        var middle = (low + high) / 2;
+        var scale = n * 0.92f / MathF.Max(1e-6f, MathF.Max(high.X - low.X, high.Y - low.Y));
         var light = Vector3.Normalize(toViewer + up * 0.7f - right * 0.45f);
         var mid = n / 2f;
-        var v = mesh.Vertices;
 
         for (var i = 0; i < v.Length; i += 3)
         {
@@ -47,11 +51,8 @@ public static class PreviewRenderer
         }
         return Downsample(depth, shade, n, size);
 
-        Vector3 Project(Vector3 p)
-        {
-            p -= c;
-            return new Vector3(mid + Vector3.Dot(p, right) * scale, mid - Vector3.Dot(p, up) * scale, Vector3.Dot(p, toViewer));
-        }
+        Vector3 Project(Vector3 p) =>
+            new(mid + (Vector3.Dot(p, right) - middle.X) * scale, mid - (Vector3.Dot(p, up) - middle.Y) * scale, Vector3.Dot(p, toViewer));
 
         void FillTriangle(Vector3 a, Vector3 b, Vector3 d, float s)
         {

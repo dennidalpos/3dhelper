@@ -17,7 +17,7 @@ public sealed class PreviewService(AppPaths paths, LibraryIndex index)
     private readonly SemaphoreSlim _slots = new(Slots);
     private readonly SemaphoreSlim _acquire = new(1);
 
-    public string PathFor(string hash, PreviewView view) => Path.Combine(paths.Previews, hash[..2], $"{hash}-{view}.png");
+    public string PathFor(string hash, PreviewView view) => Path.Combine(paths.Previews, hash[..2], $"{hash}-{view}-{PreviewRenderer.Version}.png");
 
     public async Task<PreviewInfo> GetAsync(string file, CancellationToken ct = default)
     {
@@ -69,7 +69,11 @@ public sealed class PreviewService(AppPaths paths, LibraryIndex index)
     private PreviewInfo Create(string file, CancellationToken ct)
     {
         string hash;
-        using (var stream = File.OpenRead(file)) hash = Convert.ToHexStringLower(SHA256.HashData(stream));
+        // FileShare.Delete: un riordino può spostare il file anche durante la lettura.
+        using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1 << 16, FileOptions.SequentialScan))
+            hash = Convert.ToHexStringLower(SHA256.HashData(stream));
+        // Stesso contenuto già visto altrove, per esempio prima di un riordino.
+        if (HasImages(hash) && index.FindPreviewByHash(hash) is { } known) return known;
         var mesh = MeshLoader.Load(file, ct);
         if (!HasImages(hash))
         {

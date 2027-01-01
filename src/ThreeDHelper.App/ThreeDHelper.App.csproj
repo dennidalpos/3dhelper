@@ -4,10 +4,14 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <AssemblyName>3dhelper</AssemblyName>
+    <ApplicationIcon>Assets\3dhelper.ico</ApplicationIcon>
     <RootNamespace>ThreeDHelper.Ui</RootNamespace>
     <!-- WPF0001: ThemeMode (tema Fluent) e' ancora marcato sperimentale -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\3dhelper.ico" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="HelixToolkit.Wpf.SharpDX" Version="3.1.2" />

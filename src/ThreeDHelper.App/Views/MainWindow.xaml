@@ -1,0 +1,21 @@
+<Window x:Class="ThreeDHelper.Ui.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="clr-namespace:ThreeDHelper.Ui.Views"
+        Title="3dhelper" Icon="/Assets/3dhelper.ico" Width="1360" Height="860" MinWidth="960" MinHeight="600" WindowStartupLocation="CenterScreen"
+        AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop" Loaded="OnLoaded">
+    <DockPanel>
+        <StatusBar DockPanel.Dock="Bottom" Padding="8,2">
+            <StatusBarItem DockPanel.Dock="Right">
+                <ProgressBar Width="120" IsIndeterminate="{Binding Status.IsBusy}" Visibility="{Binding Status.IsBusy, Converter={StaticResource BoolToVisible}}" AutomationProperties.Name="Operazione in corso" />
+            </StatusBarItem>
+            <StatusBarItem><TextBlock Text="{Binding Status.Message}" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" /></StatusBarItem>
+        </StatusBar>
+        <TabControl>
+            <TabItem Header="Libreria"><v:LibraryView DataContext="{Binding Library}" /></TabItem>
+            <TabItem Header="Cerca online"><v:OnlineView DataContext="{Binding Online}" /></TabItem>
+            <TabItem Header="Riordina"><v:ReorganizeView DataContext="{Binding Reorganize}" /></TabItem>
+            <TabItem Header="Impostazioni"><v:SettingsView DataContext="{Binding Settings}" /></TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>
