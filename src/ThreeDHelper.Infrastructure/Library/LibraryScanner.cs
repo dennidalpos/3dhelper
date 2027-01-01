@@ -2,7 +2,8 @@ using ThreeDHelper.Core.Library;
 
 namespace ThreeDHelper.Infrastructure.Library;
 
-public sealed record ScanResult(IReadOnlyList<Project> Projects, IReadOnlyList<string> Archives, IReadOnlyList<string> Unreadable);
+/// <param name="Folders">Cartelle di categoria, anche vuote, con percorso relativo.</param>
+public sealed record ScanResult(IReadOnlyList<Project> Projects, IReadOnlyList<string> Archives, IReadOnlyList<string> Unreadable, IReadOnlyList<string> Folders);
 
 /// <summary>Legge la cartella di lavoro senza modificarla.</summary>
 public static class LibraryScanner
@@ -15,11 +16,15 @@ public static class LibraryScanner
         var projects = new List<Project>();
         var archives = new List<string>();
         var unreadable = new List<string>();
+        var folders = new List<string>();
         var rootInfo = new DirectoryInfo(root);
         if (!rootInfo.Exists) throw new DirectoryNotFoundException($"Cartella non trovata: {root}");
         Visit(rootInfo, "");
         projects.Sort((a, b) => string.Compare(a.RelativePath, b.RelativePath, StringComparison.OrdinalIgnoreCase));
-        return new ScanResult(projects, archives, unreadable);
+        // Una sottocartella senza modelli dentro un progetto (per esempio le foto) non è una categoria.
+        var owners = projects.Where(p => !p.IsLoose).Select(p => p.RelativePath + "\\").ToList();
+        folders.RemoveAll(f => owners.Any(o => f.StartsWith(o, StringComparison.OrdinalIgnoreCase)));
+        return new ScanResult(projects, archives, unreadable, folders);
 
         // Restituisce i file non assegnati ad alcun progetto, che passano alla cartella superiore.
         List<FileInfo> Visit(DirectoryInfo directory, string relative)
@@ -49,10 +54,15 @@ public static class LibraryScanner
             archives.AddRange(own.Where(f => f.DirectoryName == directory.FullName && FileKinds.Of(f.Name) == FileKind.Archive).Select(f => f.FullName));
 
             var isProject = saved is not null || own.Any(f => FileKinds.Of(f.Name) is FileKind.Model or FileKind.Source);
-            if (!isProject) return own;
+            if (!isProject)
+            {
+                if (relative.Length > 0) folders.Add(relative);
+                return own;
+            }
 
             var isLoose = relative.Length == 0 || (projects.Count > before && saved?.Name is null);
             // Gli archivi accanto ad altri progetti sono download da importare, non parte dei file sciolti.
+            if (isLoose && relative.Length > 0) folders.Add(relative);
             if (isLoose) own.RemoveAll(f => FileKinds.Of(f.Name) == FileKind.Archive);
             projects.Add(Build(directory, relative, own, saved, isLoose));
             progress?.Report(projects.Count);

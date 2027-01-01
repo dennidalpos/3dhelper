@@ -87,6 +87,8 @@ public partial class ModelViewer : UserControl
         Camera.Position = new Point3D(center.X, center.Y, center.Z) - direction;
     }
 
+    private void OnView(object sender, RoutedEventArgs e) => Frame(Vector3D.Parse((string)((Button)sender).Tag));
+
     private void Apply(Matrix4x4 m)
     {
         Model.Transform = new MatrixTransform3D(new Matrix3D(

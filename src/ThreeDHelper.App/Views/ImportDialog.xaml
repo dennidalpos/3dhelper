@@ -1,26 +1,38 @@
 <Window x:Class="ThreeDHelper.Ui.Views.ImportDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Importa progetti" Width="820" Height="480" MinWidth="520" MinHeight="300" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+        Title="Conferma i nuovi progetti" Width="1080" Height="520" MinWidth="720" MinHeight="320" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <DockPanel Margin="12">
-        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,8" Text="Ogni elemento diventa un progetto ordinato. Lascia vuota la categoria per farla suggerire." />
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,8" Text="Controlla la categoria proposta e cambiala se serve. Vengono importati solo gli elementi con la spunta." />
         <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Content="Importa" IsDefault="True" Click="OnImport" Margin="0,0,8,0" />
-                <Button Content="Annulla" IsCancel="True" />
+                <Button Content="Conferma" IsDefault="True" Click="OnImport" Margin="0,0,8,0" />
+                <Button Content="Più tardi" IsCancel="True" />
             </StackPanel>
-            <CheckBox x:Name="Recycle" Content="Dopo l'importazione sposta gli ZIP originali nel Cestino" />
+            <CheckBox x:Name="Recycle" Content="Dopo l'importazione sposta gli originali nel Cestino" />
         </DockPanel>
         <ListView x:Name="Items" AutomationProperties.Name="Elementi da importare">
             <ListView.View>
                 <GridView>
-                    <GridViewColumn Width="300" Header="Elemento">
-                        <GridViewColumn.CellTemplate><DataTemplate><CheckBox Content="{Binding Name}" IsChecked="{Binding IsSelected}" ToolTip="{Binding Source}" /></DataTemplate></GridViewColumn.CellTemplate>
+                    <GridViewColumn Width="330" Header="Progetto">
+                        <GridViewColumn.CellTemplate><DataTemplate>
+                            <CheckBox IsChecked="{Binding IsSelected}" ToolTip="{Binding Source}" AutomationProperties.Name="{Binding Name}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Author, StringFormat='di {0}'}" FontSize="11" Opacity="0.75" Visibility="{Binding Author, Converter={StaticResource PresentToVisible}}" />
+                                </StackPanel>
+                            </CheckBox>
+                        </DataTemplate></GridViewColumn.CellTemplate>
                     </GridViewColumn>
-                    <GridViewColumn Width="210" Header="Categoria">
-                        <GridViewColumn.CellTemplate><DataTemplate><ComboBox Width="190" IsEditable="True" ItemsSource="{Binding Categories}" Text="{Binding Category}" AutomationProperties.Name="Categoria" /></DataTemplate></GridViewColumn.CellTemplate>
+                    <GridViewColumn Width="290" Header="Categoria">
+                        <GridViewColumn.CellTemplate><DataTemplate><ComboBox Width="270" IsEditable="True" MaxDropDownHeight="320" ItemsSource="{Binding Categories}" Text="{Binding Category}" AutomationProperties.Name="Categoria" /></DataTemplate></GridViewColumn.CellTemplate>
                     </GridViewColumn>
-                    <GridViewColumn Width="240" Header="Nota" DisplayMemberBinding="{Binding Note}" />
+                    <GridViewColumn Width="210" Header="Contenuto">
+                        <GridViewColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Note}" TextWrapping="Wrap" /></DataTemplate></GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                    <GridViewColumn Width="190" Header="Trovato in">
+                        <GridViewColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Origin}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Source}" /></DataTemplate></GridViewColumn.CellTemplate>
+                    </GridViewColumn>
                 </GridView>
             </ListView.View>
         </ListView>

@@ -6,33 +6,42 @@
     <Grid Margin="8">
         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460" Visibility="{Binding HasRoot, Converter={StaticResource AbsentToVisible}}">
             <TextBlock Style="{StaticResource Heading}" Text="Scegli la cartella dei tuoi progetti 3D" TextAlignment="Center" />
-            <TextBlock Margin="0,8,0,16" TextWrapping="Wrap" TextAlignment="Center" Text="3dhelper la legge e crea le anteprime. Non sposta e non rinomina i progetti senza la tua conferma. Gli ZIP di modelli vengono estratti e poi spostati nel Cestino: puoi disattivarlo in Impostazioni." />
+            <TextBlock Margin="0,8,0,16" TextWrapping="Wrap" TextAlignment="Center" Text="3dhelper la legge e crea le anteprime. Usa la cartella così com'è: niente si sposta e niente si importa senza la tua conferma." />
             <Button Content="Scegli cartella…" Command="{Binding ChooseRootCommand}" HorizontalAlignment="Center" Padding="16,8" />
         </StackPanel>
 
         <Grid Visibility="{Binding HasRoot, Converter={StaticResource PresentToVisible}}">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="250" MinWidth="160" />
+                <ColumnDefinition Width="260" MinWidth="180" MaxWidth="480" />
                 <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" MinWidth="240" />
+                <ColumnDefinition Width="1.5*" MinWidth="260" />
                 <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="420" MinWidth="320" />
+                <ColumnDefinition Width="*" MinWidth="360" />
             </Grid.ColumnDefinitions>
 
-            <TreeView x:Name="Folders" ItemsSource="{Binding Tree}" SelectedItemChanged="OnNodeSelected" AutomationProperties.Name="Cartelle e progetti"
+            <DockPanel>
+                <UniformGrid DockPanel.Dock="Bottom" Rows="1" Margin="0,6,0,0">
+                    <Button Content="Nuova" Command="{Binding AddCategoryCommand}" HorizontalAlignment="Stretch" Margin="0,0,4,0" Padding="4,5" ToolTip="Crea una categoria, anche dentro quella selezionata" />
+                    <Button Content="Rinomina" Command="{Binding RenameCategoryCommand}" HorizontalAlignment="Stretch" Margin="0,0,4,0" Padding="4,5" ToolTip="Solo per le tue categorie" ToolTipService.ShowOnDisabled="True" />
+                    <Button Content="Togli" Command="{Binding RemoveCategoryCommand}" HorizontalAlignment="Stretch" Padding="4,5" ToolTip="Solo per le tue categorie vuote: i progetti non si eliminano mai" ToolTipService.ShowOnDisabled="True" />
+                </UniformGrid>
+                <TreeView x:Name="Folders" ItemsSource="{Binding Tree}" SelectedItemChanged="OnNodeSelected" AutomationProperties.Name="Cartelle e progetti"
                       VirtualizingPanel.IsVirtualizing="True" ScrollViewer.HorizontalScrollBarVisibility="Auto">
                 <TreeView.ItemContainerStyle>
                     <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
                         <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                        <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                        <Setter Property="MinHeight" Value="28" />
                         <Setter Property="AutomationProperties.Name" Value="{Binding Text}" />
                     </Style>
                 </TreeView.ItemContainerStyle>
                 <TreeView.ItemTemplate>
                     <HierarchicalDataTemplate DataType="{x:Type vm:TreeNode}" ItemsSource="{Binding Children}">
-                        <TextBlock Text="{Binding Text}" FontWeight="{Binding Weight}" ToolTip="{Binding Text}" />
+                        <TextBlock Text="{Binding Text}" FontWeight="{Binding Weight}" Opacity="{Binding Opacity}" ToolTip="{Binding Text}" />
                     </HierarchicalDataTemplate>
                 </TreeView.ItemTemplate>
             </TreeView>
+            </DockPanel>
             <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent" />
 
             <DockPanel Grid.Column="2">
@@ -44,14 +53,18 @@
                     <ComboBox Width="130" Margin="0,0,8,4" ItemsSource="{Binding TagList}" SelectedItem="{Binding SelectedTag}" AutomationProperties.Name="Filtra per tag" />
                     <ToggleButton Content="Elenco" IsChecked="{Binding ShowAsList}" Margin="0,0,8,4" />
                     <Button Content="Importa…" Command="{Binding ImportFilesCommand}" Margin="0,0,8,4" ToolTip="Puoi anche trascinare ZIP, modelli o cartelle nella finestra" />
-                    <Button Content="{Binding ArchivesLabel}" Command="{Binding ImportArchivesCommand}" Margin="0,0,8,4" Visibility="{Binding HasArchives, Converter={StaticResource BoolToVisible}}" />
-                    <Button Content="Aggiorna" Command="{Binding RefreshCommand}" Margin="0,0,8,4" />
+                    <Button Content="Aggiorna" Command="{Binding RefreshCommand}" Margin="0,0,12,4" />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4" ToolTip="Grandezza delle anteprime">
+                        <TextBlock Text="▫" FontSize="14" VerticalAlignment="Center" Margin="0,0,4,0" />
+                        <Slider Width="110" Minimum="110" Maximum="320" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding CardSize, Delay=150}" VerticalAlignment="Center" AutomationProperties.Name="Grandezza delle anteprime" />
+                        <TextBlock Text="▫" FontSize="22" VerticalAlignment="Center" Margin="4,0,0,4" />
+                    </StackPanel>
                 </WrapPanel>
                 <TextBlock DockPanel.Dock="Bottom" Text="{Binding Summary}" Style="{StaticResource Caption}" Margin="6,4" />
                 <ListBox ItemsSource="{Binding View}" SelectedItem="{Binding SelectedCard}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Progetti">
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-                            <Setter Property="AutomationProperties.Name" Value="{Binding Project.Name}" />
+                            <Setter Property="AutomationProperties.Name" Value="{Binding FullName}" />
                         </Style>
                     </ListBox.ItemContainerStyle>
                     <ListBox.Style>
@@ -64,8 +77,8 @@
                             <Setter Property="ItemTemplate">
                                 <Setter.Value>
                                     <DataTemplate>
-                                        <StackPanel Width="150" ToolTip="{Binding Project.Name}">
-                                            <Border Height="130" CornerRadius="6" Background="#FF262A31">
+                                        <StackPanel Width="{Binding DataContext.CardSize, RelativeSource={RelativeSource AncestorType=ListBox}}" ToolTip="{Binding FullName}">
+                                            <Border Height="{Binding DataContext.CardImageHeight, RelativeSource={RelativeSource AncestorType=ListBox}}" CornerRadius="6" Background="#FF262A31">
                                                 <Grid>
                                                     <Image Source="{Binding Thumbnail}" Margin="6" />
                                                     <TextBlock Text="Anteprima non disponibile" Foreground="#FFC8CCD4" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="10"
@@ -76,7 +89,8 @@
                                                                Visibility="{Binding Project.Metadata.Favorite, Converter={StaticResource BoolToVisible}}" />
                                                 </Grid>
                                             </Border>
-                                            <TextBlock Text="{Binding Project.Name}" TextTrimming="CharacterEllipsis" Margin="2,4,2,0" />
+                                            <TextBlock Text="{Binding Project.Name}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="18" LineStackingStrategy="BlockLineHeight" Height="36" Margin="2,4,2,0" />
+                                            <TextBlock Text="{Binding Author}" TextTrimming="CharacterEllipsis" FontSize="12" Opacity="0.85" Margin="2,2,2,0" />
                                             <TextBlock Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" FontSize="11" Opacity="0.7" Margin="2,0" />
                                         </StackPanel>
                                         <DataTemplate.Triggers>
@@ -99,7 +113,7 @@
                                                     <Border Width="44" Height="38" CornerRadius="4" Background="#FF262A31" Margin="0,0,10,0"><Image Source="{Binding Thumbnail}" Margin="2" /></Border>
                                                     <StackPanel VerticalAlignment="Center">
                                                         <TextBlock Text="{Binding Project.Name}" TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Text="{Binding Subtitle}" FontSize="11" Opacity="0.7" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock FontSize="11" Opacity="0.75" TextTrimming="CharacterEllipsis"><Run Text="{Binding Author, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Subtitle, Mode=OneWay}" /></TextBlock>
                                                     </StackPanel>
                                                 </DockPanel>
                                             </DataTemplate>

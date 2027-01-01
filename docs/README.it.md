@@ -4,20 +4,21 @@
 
 ![Libreria di 3dhelper con un progetto dimostrativo](images/library.png)
 
-App per Windows che organizza la cartella dei progetti per stampa 3D: indicizza, mostra anteprime, riordina in sicurezza e importa da ZIP o da Thingiverse.
+App per Windows che organizza la cartella dei progetti per stampa 3D: indicizza, mostra anteprime e foto, riordina in sicurezza e propone la categoria di ogni nuovo download.
 
 ## Cosa fa
 
-- **Libreria:** albero delle categorie, miniature, ricerca per nome, tag, autore, note o file. La lettura non modifica i progetti.
-- **Varianti:** ogni progetto mostra i suoi modelli in una striscia di miniature che scorre con la rotella; un clic apre quello scelto nel viewer. Le sottocartelle aggiunte a un progetto già ordinato sono varianti dello stesso progetto.
-- **Anteprime:** quattro viste per ogni STL, 3MF e OBJ, create in background, e viewer 3D interattivo.
-- **Riordino:** mostra dove andrà ogni file, applica solo ciò che confermi e si può annullare.
-- **ZIP automatici:** uno ZIP con almeno un STL, 3MF o OBJ trovato nella cartella di lavoro viene estratto nella categoria adatta e poi spostato nel Cestino. Se il progetto c'è già, si aggiungono solo i file mancanti. In Impostazioni puoi disattivarlo o estenderlo ai nuovi ZIP che arrivano in Download. Gli ZIP senza modelli o danneggiati restano dove sono.
-- **Importazione manuale:** ZIP, modelli e cartelle, anche per trascinamento. Gli originali restano, salvo richiesta di spostare gli ZIP nel Cestino.
+- **Libreria:** albero con le tue categorie e quelle di Thingiverse, miniature di grandezza regolabile, ricerca per nome, tag, autore, note o file. Ogni progetto mostra l'autore, così quelli con lo stesso nome restano distinti. La lettura non modifica i progetti.
+- **Varianti e foto:** modelli e foto del progetto stanno nella stessa striscia. Un clic apre il modello nel viewer 3D o la foto in grande. Anche i file di testo si aprono nell'app.
+- **Anteprime:** quattro viste per ogni STL, 3MF e OBJ, create in background.
+- **Nuovi download:** scegli le cartelle da analizzare. Quando lì o nella libreria arriva uno ZIP, un modello o una cartella di progetto, l'app propone la categoria. Importa solo dopo la tua conferma. Se il progetto c'è già, aggiunge solo i file mancanti.
+- **Thingiverse:** il sito si sfoglia in un browser dentro l'app. I download passano subito alla conferma della categoria. Un badge indica se hai effettuato l'accesso.
+- **Riordino:** mostra dove andrà ogni file, applica solo ciò che confermi e si può annullare. Può anche proporre la categoria Thingiverse dei progetti esistenti.
+- **Categorie:** quelle personali si creano, si rinominano e, se vuote, si tolgono dall'app.
+- **Importazione manuale:** ZIP, modelli e cartelle, anche per trascinamento.
 - **Modifica STL:** rotazione, scala, pollici/mm, appoggio sul piano e centratura, sempre in una nuova copia `nome modificato.stl`.
-- **Thingiverse:** ricerca nel browser e import dello ZIP scaricato. La ricerca diretta con token personale, salvato in Gestione credenziali di Windows, è per ora bloccata dal sito (vedi [Limiti noti](#limiti-noti)).
 
-Categorie proposte: Bagno, Bambini, Casa, Contenitori, Cucina, Elettronica, Lampade, Monete, Natale, Placche elettriche, Stampante e utensili, Vasi e Altro. La scelta usa nome e tag, poi i nomi dei modelli; uno ZIP messo nella cartella di una categoria in uso resta in quella. Le regole sono in `CategorySuggester.cs`.
+Le categorie di Thingiverse, in italiano e su due livelli, sono in `CategoryCatalog.cs`; le regole che le scelgono sono in `CategorySuggester.cs`. La scelta usa nome e tag, poi i nomi dei modelli. Le categorie personali restano.
 
 Struttura di un progetto riordinato:
 
@@ -47,9 +48,7 @@ dotnet run --project src/ThreeDHelper.App
 
 I test xUnit non coprono l'interfaccia: miniature, messaggi di stato e chiusura dell'app vanno provati a mano, anche chiudendo da una scheda diversa da Libreria dopo aver aperto un modello.
 
-Un nuovo sito di modelli è una nuova implementazione di `IModelSource`.
-
-Indice, anteprime e registro dei riordini stanno in `%LOCALAPPDATA%\3dhelper`; `THREEDHELPER_DATA` indica un'altra cartella. I dati inseriti dall'utente stanno solo nei file `project.json`.
+Indice, anteprime, profilo del browser e registro dei riordini stanno in `%LOCALAPPDATA%\3dhelper`; `THREEDHELPER_DATA` indica un'altra cartella. I dati inseriti dall'utente stanno solo nei file `project.json`.
 
 **Prove su una libreria reale.** Riordinano tutti i file e poi annullano, quindi vanno eseguite su una cartella di cui hai una copia:
 
@@ -76,10 +75,10 @@ Si installa per il solo utente, senza diritti di amministratore. Per aggiornare,
 
 ## Limiti noti
 
-- Ricerca e download da Thingiverse non funzionano ancora con il servizio reale: il controllo anti-bot del sito blocca le richieste dell'app prima di esaminare il token. Nel frattempo si usano la ricerca nel browser e l'import degli ZIP.
+- La scheda Thingiverse richiede [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), già presente in Windows 11. Se il sito chiede di confermare che sei una persona, la verifica la completi tu: l'app non la aggira.
 - STEP, F3D, SCAD e G-code sono elencati senza anteprima.
 - Dagli archivi si importano solo gli ZIP, non RAR o 7z.
 - Uno ZIP contenuto in un altro ZIP non viene estratto: resta tra i file del progetto, in `source`.
-- L'estrazione automatica non si annulla dalla scheda Riordina: elimina il progetto e, se serve, recupera lo ZIP dal Cestino.
+- Un'importazione non si annulla dalla scheda Riordina: elimina il progetto e, se serve, recupera lo ZIP dal Cestino.
 - L'annullamento di un riordino ritrova solo i file ancora nella libreria: quelli eliminati dopo vengono segnalati.
-- La categoria automatica dipende dalle parole di nome, tag e file, quindi può sbagliare: si corregge nella scheda Progetto, poi con Riordina.
+- La categoria proposta dipende dalle parole di nome, tag e file, quindi può sbagliare: si corregge nella scheda Progetto, poi con Riordina.

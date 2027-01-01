@@ -23,11 +23,14 @@ public static class ReorganizePlanner
         // Chi è già al posto giusto lo conserva; gli altri ricevono un suffisso in caso di conflitto.
         var used = wanted.Where(w => Same(w.Project.RelativePath, w.Target)).Select(w => w.Target).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var result = new List<PlannedProject>();
-        foreach (var (project, desired) in wanted)
+        foreach (var (project, clean) in wanted)
         {
+            var desired = clean;
             var target = desired;
             if (!Same(project.RelativePath, desired))
             {
+                // Due progetti con lo stesso nome si distinguono con l'autore; il numero serve solo se non basta.
+                if (!IsFree(target) && NameNormalizer.WithAuthor(desired, project.Metadata.Author) is { } named) target = desired = named;
                 for (var n = 2; !IsFree(target); n++) target = $"{desired} ({n})";
                 used.Add(target);
             }

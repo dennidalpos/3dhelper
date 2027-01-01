@@ -1,4 +1,5 @@
 using System.Windows;
+using ThreeDHelper.Infrastructure;
 using ThreeDHelper.Ui.ViewModels;
 
 namespace ThreeDHelper.Ui.Views;
@@ -7,18 +8,39 @@ public partial class MainWindow : Window
 {
     private readonly MainViewModel _model;
 
-    public MainWindow(MainViewModel model)
+    private readonly SettingsStore _settings;
+
+    public MainWindow(MainViewModel model, SettingsStore settings)
     {
         InitializeComponent();
         DataContext = _model = model;
+        _settings = settings;
+        // Si riapre dov'era, se quello schermo è ancora collegato.
+        if (settings.Current.Window is { Width: > 0, Height: > 0 } place
+            && new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight)
+                .Contains(new Point(place.Left + place.Width / 2, place.Top + 20)))
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            (Left, Top, Width, Height) = (place.Left, place.Top, place.Width, place.Height);
+            if (place.Maximized) WindowState = WindowState.Maximized;
+        }
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        _model.Online.UpdateToken();
         await _model.Library.StartAsync();
         _model.Reorganize.UpdateUndo();
     }
+
+    private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        var r = RestoreBounds;
+        if (r.IsEmpty) return;
+        try { _settings.Update(s => s with { Window = new WindowPlace(r.Left, r.Top, r.Width, r.Height, WindowState == WindowState.Maximized) }); }
+        catch (Exception x) when (x is System.IO.IOException or UnauthorizedAccessException) { /* la posizione della finestra non è essenziale */ }
+    }
+
+    private void OnBadge(object sender, RoutedEventArgs e) => SiteTab.IsSelected = true;
 
     private void OnDragOver(object sender, DragEventArgs e)
     {

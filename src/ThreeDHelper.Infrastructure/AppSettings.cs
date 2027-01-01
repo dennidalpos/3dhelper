@@ -2,15 +2,27 @@ using System.Text.Json;
 
 namespace ThreeDHelper.Infrastructure;
 
+public sealed record WindowPlace(double Left, double Top, double Width, double Height, bool Maximized);
+
 public sealed record AppSettings
 {
+    public const double DefaultCardSize = 160;
+    public const double DefaultModelSize = 92;
+
     public string? LibraryRoot { get; init; }
     public string? SlicerPath { get; init; }
-    /// <summary>Estrae da soli gli ZIP di modelli trovati nella libreria e li sposta nel Cestino.</summary>
-    public bool AutoExtract { get; init; } = true;
-    /// <summary>Fa lo stesso con gli ZIP che arrivano in Download.</summary>
+    /// <summary>Cartelle in cui cercare nuovi download da proporre. Null finché non si è letta l'impostazione della 0.2.</summary>
+    public IReadOnlyList<string>? WatchedFolders { get; init; }
+    /// <summary>Larghezza delle anteprime nella libreria.</summary>
+    public double CardSize { get; init; } = DefaultCardSize;
+    /// <summary>Larghezza delle anteprime di modelli e foto nel pannello del progetto.</summary>
+    public double ModelSize { get; init; } = DefaultModelSize;
+    /// <summary>Dopo una proposta confermata sposta gli originali nel Cestino.</summary>
+    public bool RecycleOriginals { get; init; } = true;
+    public WindowPlace? Window { get; init; }
+
+    /// <summary>Impostazioni della 0.2, lette solo per passare a <see cref="WatchedFolders"/>.</summary>
     public bool WatchDownloads { get; init; }
-    /// <summary>Da quando è attiva la sorveglianza di Download: gli ZIP precedenti non si toccano.</summary>
     public DateTime? WatchDownloadsSince { get; init; }
 }
 

@@ -5,6 +5,7 @@
         <StackPanel DockPanel.Dock="Top">
             <WrapPanel>
                 <Button Content="Calcola proposte" Command="{Binding ComputeCommand}" Margin="0,0,8,4" />
+                <Button Content="Proponi categorie Thingiverse" Command="{Binding ComputeSiteCommand}" Margin="0,0,24,4" ToolTip="Propone la categoria equivalente a quelle di prima. Natale, Placche elettriche e le altre solo tue non cambiano." />
                 <Button Content="Seleziona tutti" Command="{Binding SelectAllCommand}" Margin="0,0,8,4" />
                 <Button Content="Nessuno" Command="{Binding SelectNoneCommand}" Margin="0,0,8,4" />
                 <Button Content="Applica ai selezionati…" Command="{Binding ApplyCommand}" Margin="0,0,24,4" />

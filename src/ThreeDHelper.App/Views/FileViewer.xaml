@@ -1,0 +1,24 @@
+<Window x:Class="ThreeDHelper.Ui.Views.FileViewer"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="1100" Height="780" MinWidth="480" MinHeight="360" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" PreviewKeyDown="OnKey">
+    <DockPanel Margin="12">
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                <Button x:Name="Previous" Content="← Precedente" Click="OnPrevious" Margin="0,0,8,0" />
+                <Button x:Name="Next" Content="Successivo →" Click="OnNext" Margin="0,0,12,0" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="Apri con Windows" Click="OnOpen" Margin="8,0" />
+                <Button Content="Mostra nella cartella" Click="OnFolder" Margin="0,0,8,0" />
+                <Button Content="Chiudi" IsCancel="True" />
+            </StackPanel>
+            <TextBlock x:Name="Caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <Grid>
+            <Border x:Name="PhotoArea" CornerRadius="6" Background="#FF262A31"><Image x:Name="Photo" StretchDirection="DownOnly" Margin="8" /></Border>
+            <TextBox x:Name="Document" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" AutomationProperties.Name="Testo del file" />
+            <TextBlock x:Name="Problem" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#FFC8CCD4" />
+        </Grid>
+    </DockPanel>
+</Window>

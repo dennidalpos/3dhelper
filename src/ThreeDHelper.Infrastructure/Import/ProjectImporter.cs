@@ -6,6 +6,10 @@ using ThreeDHelper.Infrastructure.Reorganize;
 
 namespace ThreeDHelper.Infrastructure.Import;
 
+/// <summary>Quello che si sa di un elemento prima di importarlo.</summary>
+/// <param name="Existing">Progetto della libreria con la stessa origine, a cui verrebbero aggiunti i file mancanti.</param>
+public sealed record SourceInfo(string Name, string? Author, string? SourceUrl, string Category, int Models, Project? Existing);
+
 public sealed record ImportLimits(long MaxBytes = 8L << 30, int MaxFiles = 20_000);
 
 /// <param name="Merged">Vero se i file sono stati aggiunti a un progetto già presente.</param>
@@ -37,15 +41,71 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
         }
     }
 
-    /// <summary>Importa uno ZIP senza chiedere nulla: aggiunge i file mancanti al progetto a cui appartiene, oppure ne crea uno nella categoria adatta.</summary>
-    public ImportResult ImportAutomatically(string root, string archive, IReadOnlyList<Project> projects, CancellationToken ct = default)
+    /// <summary>Legge nome, autore e origine e propone la categoria, senza estrarre e senza modificare nulla.</summary>
+    /// <param name="categories">Categorie già in uso.</param>
+    /// <param name="extra">Dati già noti, per esempio dalla pagina da cui arriva il file.</param>
+    public static SourceInfo Inspect(string root, string source, IReadOnlyList<Project> projects, IReadOnlyCollection<string> categories, ProjectMetadata? extra = null)
+    {
+        var metadata = extra ?? new ProjectMetadata();
+        var names = new List<string>();
+        string rawName;
+        if (Directory.Exists(source))
+        {
+            rawName = new DirectoryInfo(source).Name;
+            foreach (var file in new DirectoryInfo(source).EnumerateFiles("*", Recursive))
+            {
+                names.Add(file.Name);
+                if (IsReadme(file.Name) && file.Length < 1 << 20) metadata = ReadmeParser.Apply(metadata, File.ReadAllText(file.FullName));
+            }
+        }
+        else
+        {
+            rawName = Path.GetFileNameWithoutExtension(source);
+            if (!Path.GetExtension(source).Equals(".zip", StringComparison.OrdinalIgnoreCase)) names.Add(Path.GetFileName(source));
+            else
+                try
+                {
+                    using var zip = ZipFile.OpenRead(source);
+                    foreach (var entry in zip.Entries.Where(e => !e.FullName.StartsWith("__MACOSX/", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        names.Add(entry.Name);
+                        if (!IsReadme(entry.Name)) continue;
+                        using var reader = new StreamReader(entry.Open());
+                        // Lettura limitata: la dimensione dichiarata nell'archivio può essere falsa.
+                        var text = new char[1 << 16];
+                        metadata = ReadmeParser.Apply(metadata, new string(text, 0, reader.ReadBlock(text)));
+                    }
+                }
+                catch (InvalidDataException e)
+                {
+                    throw new InvalidDataException("ZIP danneggiato o incompleto.", e);
+                }
+        }
+        var parsed = NameNormalizer.ParseFolder(rawName);
+        var url = metadata.SourceUrl ?? (parsed.ThingId is { } id ? $"https://www.thingiverse.com/thing:{id}" : null);
+        var name = NameNormalizer.Clean(metadata.Name ?? parsed.Name);
+        var models = names.Where(n => FileKinds.Of(n) == FileKind.Model).ToList();
+        var existing = url is null ? null : projects.FirstOrDefault(p => !p.IsLoose && url.Equals(p.Metadata.SourceUrl, StringComparison.OrdinalIgnoreCase));
+        // Un elemento già dentro una categoria della libreria ci resta.
+        var folder = Path.GetRelativePath(root, Path.GetDirectoryName(Path.GetFullPath(source))!);
+        var category = existing?.Category ?? categories.FirstOrDefault(c => c.Equals(folder, StringComparison.OrdinalIgnoreCase))
+            ?? CategorySuggester.Suggest(name, metadata.Tags, categories, models.Select(m => Path.GetFileNameWithoutExtension(m)));
+        return new SourceInfo(name, metadata.Author, url, category, models.Count, existing);
+    }
+
+    private static readonly EnumerationOptions Recursive = new() { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.System };
+
+    private static bool IsReadme(string name) => name.ToUpperInvariant() is "README.TXT" or "LICENSE.TXT";
+
+    /// <summary>Aggiunge i file mancanti al progetto a cui appartengono, oppure ne crea uno nella categoria scelta o, se manca, in quella suggerita.</summary>
+    public ImportResult Add(string root, string archive, IReadOnlyList<Project> projects, string? chosen = null, ProjectMetadata? extra = null, CancellationToken ct = default)
     {
         var categories = projects.Select(p => p.Category).Where(c => c.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var folder = Path.GetRelativePath(root, Path.GetDirectoryName(Path.GetFullPath(archive))!);
         // Uno ZIP messo dentro un progetto ne fa parte; dentro una categoria ne eredita la categoria.
         var owner = projects.Where(p => !p.IsLoose && p.RelativePath.Equals(folder, StringComparison.OrdinalIgnoreCase)).ToList();
         var category = categories.FirstOrDefault(c => c.Equals(folder, StringComparison.OrdinalIgnoreCase));
-        return Import(root, archive, category, categories, null, owner.Count > 0 ? owner : projects, ct, always: owner.Count > 0);
+        return Import(root, archive, string.IsNullOrWhiteSpace(chosen) ? category : chosen, categories, extra, owner.Count > 0 ? owner : projects, ct, always: owner.Count > 0);
     }
 
     private ImportResult Import(string root, string source, string? category, IReadOnlyCollection<string> existingCategories, ProjectMetadata? extra,
@@ -180,7 +240,8 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
             files.Where(f => f.Kind == FileKind.Model).Select(f => Path.GetFileNameWithoutExtension(f.RelativePath)));
         var wanted = Path.Combine(folder, name);
         var target = wanted;
-        for (var n = 2; Directory.Exists(Path.Combine(root, target)) || File.Exists(Path.Combine(root, target)); n++) target = $"{wanted} ({n})";
+        if (Taken(target) && NameNormalizer.WithAuthor(wanted, metadata.Author) is { } named) target = wanted = named;
+        for (var n = 2; Taken(target); n++) target = $"{wanted} ({n})";
 
         // Il progetto si compone nell'area temporanea e poi si sposta con una sola operazione.
         var assembled = Path.Combine(root, LibraryScanner.StagingFolder, Guid.NewGuid().ToString("N"));
@@ -203,6 +264,8 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
             TryDelete(assembled);
         }
         return new ImportResult(target, metadata.Name!, folder, Added: files.Count);
+
+        bool Taken(string path) => Directory.Exists(Path.Combine(root, path)) || File.Exists(Path.Combine(root, path));
     }
 
     /// <summary>Aggiunge al progetto solo i file con un contenuto che non ha già. Non sostituisce mai un file esistente.</summary>
@@ -235,7 +298,7 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
         }
     }
 
-    private static bool IsInside(string path, string parent) =>
+    public static bool IsInside(string path, string parent) =>
         (Path.GetFullPath(path).TrimEnd('\\') + "\\").StartsWith(Path.GetFullPath(parent).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
 
     private static void TryDelete(string directory)

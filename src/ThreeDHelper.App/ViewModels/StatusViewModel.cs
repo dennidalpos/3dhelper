@@ -26,7 +26,7 @@ public sealed partial class StatusViewModel : ObservableObject
             if (message is not null) Message = "Operazione annullata.";
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException
-            or NotSupportedException or System.ComponentModel.Win32Exception or Core.Sources.SourceException)
+            or NotSupportedException or System.ComponentModel.Win32Exception)
         {
             Message = e.Message;
         }

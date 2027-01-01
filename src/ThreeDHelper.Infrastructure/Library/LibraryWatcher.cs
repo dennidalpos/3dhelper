@@ -7,13 +7,13 @@ public sealed class LibraryWatcher : IDisposable
     private readonly Timer _timer;
     private readonly TimeSpan _delay;
 
-    public LibraryWatcher(string root, Action changed, TimeSpan? delay = null)
+    public LibraryWatcher(string root, Action changed, TimeSpan? delay = null, bool recursive = true)
     {
         _delay = delay ?? TimeSpan.FromSeconds(2);
         _timer = new Timer(_ => changed());
         _watcher = new FileSystemWatcher(root)
         {
-            IncludeSubdirectories = true,
+            IncludeSubdirectories = recursive,
             InternalBufferSize = 64 * 1024,
             NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
         };

@@ -27,7 +27,7 @@ CloseApplications=yes
 Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"
 
 [InstallDelete]
 ; Un aggiornamento non deve lasciare librerie della versione precedente.

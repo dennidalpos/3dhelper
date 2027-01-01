@@ -52,6 +52,14 @@ public static partial class NameNormalizer
         static string Trim(string s) => s.Trim(' ', '-', '.', ';', ',');
     }
 
+    /// <summary>Aggiunge l'autore, per distinguere progetti con lo stesso nome. Null se l'autore manca o è già nel nome.</summary>
+    public static string? WithAuthor(string name, string? author)
+    {
+        if (string.IsNullOrWhiteSpace(author)) return null;
+        var suffix = $" ({Clean(author)})";
+        return name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) ? null : name + suffix;
+    }
+
     /// <summary>Pulisce il nome di un file di modello; gli altri file restano invariati.</summary>
     public static string CleanFileName(string fileName)
     {

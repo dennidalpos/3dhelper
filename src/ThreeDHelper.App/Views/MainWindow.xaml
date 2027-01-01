@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="clr-namespace:ThreeDHelper.Ui.Views"
-        Title="3dhelper" Icon="/Assets/3dhelper.ico" Width="1360" Height="860" MinWidth="960" MinHeight="600" WindowStartupLocation="CenterScreen"
-        AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop" Loaded="OnLoaded">
+        Title="3dhelper" Icon="/Assets/3dhelper.ico" Width="1600" Height="900" MinWidth="1000" MinHeight="600" WindowStartupLocation="CenterScreen"
+        AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop" Loaded="OnLoaded" Closing="OnClosing">
     <DockPanel>
         <StatusBar DockPanel.Dock="Bottom" Padding="8,2">
             <StatusBarItem DockPanel.Dock="Right">
@@ -12,11 +12,41 @@
             <StatusBarItem DockPanel.Dock="Right"><TextBlock Text="{Binding Status.PreviewProgress}" /></StatusBarItem>
             <StatusBarItem><TextBlock Text="{Binding Status.Message}" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" /></StatusBarItem>
         </StatusBar>
-        <TabControl>
+        <Border DockPanel.Dock="Top" Margin="8,4,8,4" Padding="12,8" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource {x:Static SystemColors.AccentColorBrushKey}}"
+                Visibility="{Binding Library.HasPending, Converter={StaticResource BoolToVisible}}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Conferma" Command="{Binding Library.ConfirmPendingCommand}" Margin="8,0,0,0" Visibility="{Binding Library.HasOnePending, Converter={StaticResource BoolToVisible}}" ToolTip="Importa nella categoria proposta" />
+                    <Button Content="Rivedi…" Command="{Binding Library.ReviewPendingCommand}" Margin="8,0,0,0" ToolTip="Controlla o cambia la categoria prima di importare" />
+                    <Button Content="Ignora" Command="{Binding Library.IgnorePendingCommand}" Margin="8,0,0,0" ToolTip="Non proporre più questi elementi. I file restano dove sono." />
+                </StackPanel>
+                <TextBlock Text="{Binding Library.PendingLabel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Library.PendingLabel}" AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
+        </Border>
+        <Grid>
+        <TabControl x:Name="Tabs">
             <TabItem Header="Libreria"><v:LibraryView DataContext="{Binding Library}" /></TabItem>
-            <TabItem Header="Cerca online"><v:OnlineView DataContext="{Binding Online}" /></TabItem>
+            <TabItem x:Name="SiteTab" Header="Thingiverse"><v:OnlineView DataContext="{Binding Online}" /></TabItem>
             <TabItem Header="Riordina"><v:ReorganizeView DataContext="{Binding Reorganize}" /></TabItem>
             <TabItem Header="Impostazioni"><v:SettingsView DataContext="{Binding Settings}" /></TabItem>
         </TabControl>
+        <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,10,0" Padding="10,3" Click="OnBadge" ToolTip="{Binding Online.SessionHint}" AutomationProperties.Name="{Binding Online.SessionText}">
+            <StackPanel Orientation="Horizontal">
+                <Ellipse Width="9" Height="9" Margin="0,1,7,0" VerticalAlignment="Center">
+                    <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                            <Setter Property="Fill" Value="Gray" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Online.Session}" Value="SignedIn"><Setter Property="Fill" Value="#FF2EA043" /></DataTrigger>
+                                <DataTrigger Binding="{Binding Online.Session}" Value="SignedOut"><Setter Property="Fill" Value="#FFD29922" /></DataTrigger>
+                                <DataTrigger Binding="{Binding Online.Session}" Value="Check"><Setter Property="Fill" Value="#FFDA3633" /></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Ellipse.Style>
+                </Ellipse>
+                <TextBlock Text="{Binding Online.SessionText}" FontSize="12" />
+            </StackPanel>
+        </Button>
+        </Grid>
     </DockPanel>
 </Window>

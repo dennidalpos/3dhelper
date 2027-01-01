@@ -26,8 +26,9 @@ public class LibraryTests
     public void Long_names_are_limited() => Assert.True(NameNormalizer.Clean(new string('a', 300)).Length <= NameNormalizer.MaxLength);
 
     [Theory]
-    [InlineData("Soap Dispenser", "Bagno")]
-    [InlineData("USB Cord Storage", "Elettronica")]
+    [InlineData("Soap Dispenser", @"Casa\Bagno")]
+    [InlineData("USB Cord Storage", @"Gadget\Computer")]
+    [InlineData("Christmas star", "natale")]
     [InlineData("Baby vase", "vasi")]
     [InlineData("Qwerty", "Altro")]
     public void Categories_are_suggested(string name, string expected) =>
@@ -84,26 +85,72 @@ public class LibraryTests
     }
 
     [Theory]
-    [InlineData("Toothbrush holder and soap dispenser", "Bagno")]
-    [InlineData("Spiral Vase - Wave decor", "Vasi")]
-    [InlineData("Paper Towel Holder", "Cucina")]
-    [InlineData("Vase mode Christmas tree baubles", "Natale")]
-    [InlineData("USB Cord Storage Organizers", "Elettronica")]
-    [InlineData("Zip Tie Storage", "Stampante e utensili")]
-    [InlineData("Stackable Box V4", "Contenitori")]
-    [InlineData("BTicino Magic 503", "Placche elettriche")]
-    [InlineData("Coin Organizer", "Monete")]
-    [InlineData("Lid holder for pots and pans", "Cucina")]
-    [InlineData("Geometric Pot", "Vasi")]
-    [InlineData("Stackable Box 80x64mm (Vase Mode)", "Contenitori")]
+    [InlineData("Toothbrush holder and soap dispenser", @"Casa\Bagno")]
+    [InlineData("Spiral Vase - Wave decor", @"Casa\Decorazioni")]
+    [InlineData("Paper Towel Holder", @"Casa\Cucina")]
+    [InlineData("Vase mode Christmas tree baubles", @"Casa\Decorazioni")]
+    [InlineData("Zip Tie Storage", @"Utensili\Utensili a mano")]
+    [InlineData("Stackable Box V4", @"Casa\Contenitori")]
+    [InlineData("BTicino Magic 503", @"Casa\Articoli per la casa")]
+    [InlineData("Coin Organizer", @"Arte\Monete e distintivi")]
+    [InlineData("Lid holder for pots and pans", @"Casa\Cucina")]
+    [InlineData("Geometric Pot", @"Casa\Giardino")]
+    [InlineData("Stackable Box 80x64mm (Vase Mode)", @"Casa\Contenitori")]
+    [InlineData("Low poly cat", @"Modelli\Animali")]
     public void Default_scheme_is_suggested(string name, string expected) => Assert.Equal(expected, CategorySuggester.Suggest(name, [], []));
 
     [Fact]
     public void File_names_help_only_when_the_name_says_nothing()
     {
-        Assert.Equal("Vasi", CategorySuggester.Suggest("#300", [], [], ["VaseV300"]));
-        Assert.Equal("Lampade", CategorySuggester.Suggest("Lamp", [], [], ["VaseV300"]));
-        Assert.Equal("vasi", CategorySuggester.Suggest("Nice vases", [], ["vasi"]));
+        Assert.Equal(@"Casa\Decorazioni", CategorySuggester.Suggest("#300", [], [], ["VaseV300"]));
+        Assert.Equal(@"Casa\Cucina", CategorySuggester.Suggest("Spoon", [], [], ["VaseV300"]));
+        Assert.Equal("vasi", CategorySuggester.Suggest("Nice vases", ["vasi"], ["vasi"]));
+    }
+
+    [Fact]
+    public void Every_suggestion_belongs_to_the_catalog()
+    {
+        Assert.Equal(CategoryCatalog.All.Count, CategoryCatalog.All.Select(c => c.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.All(CategoryCatalog.All, c => Assert.Equal(c.Path, NameNormalizer.CleanCategory(c.Path)));
+        foreach (var former in new[] { "Bagno", "Bambini", "Casa", "Contenitori", "Cucina", "Elettronica", "Lampade", "Monete", "Stampante e utensili", "Vasi" })
+            foreach (var name in new[] { "Qwerty", "Baby rattle", "USB hub", "Printer spool", "Door hook", "Screwdriver" })
+                Assert.True(CategoryCatalog.IsFixed(CategorySuggester.Convert(Of(name, former))!), former + name);
+    }
+
+    private static Project Of(string name, string category) => new() { RelativePath = name, Name = name, Category = category, Metadata = new(), Files = [] };
+
+    [Fact]
+    public void Personal_categories_are_not_converted()
+    {
+        Assert.Null(CategorySuggester.Convert(Of("Christmas star", "Natale")));
+        Assert.Null(CategorySuggester.Convert(Of("Vimar Plana", "Placche elettriche")));
+        Assert.Null(CategorySuggester.Convert(Of("Vase", "Le mie cose")));
+        Assert.Null(CategorySuggester.Convert(Of("Vase", @"Casa\Cucina")));
+        Assert.Null(CategorySuggester.Convert(Of("Qwerty", "Altro")));
+        Assert.Equal(@"Casa\Decorazioni", CategorySuggester.Convert(Of("Cat cup", "Vasi")));
+    }
+
+    [Fact]
+    public void Category_folders_are_added_renamed_and_removed_without_losing_projects()
+    {
+        using var temp = new TempFolder();
+        Assert.Equal(@"Mie\Sotto", CategoryFolders.Create(temp.Library, " Mie / Sotto "));
+        temp.AddModel(@"Mie\Sotto\robot\files\a.stl");
+        temp.AddText(@"Mie\Sotto\robot\images\a.jpg");
+        MetadataStore.Write(Path.Combine(temp.Library, @"Mie\Sotto\robot"), new ProjectMetadata { Name = "robot", Category = @"Mie\Sotto", Notes = "n" });
+        CategoryFolders.Create(temp.Library, "Vuota");
+        var scan = LibraryScanner.Scan(temp.Library);
+        Assert.Equal(["Mie", @"Mie\Sotto", "Vuota"], scan.Folders.Order());
+        Assert.Throws<IOException>(() => CategoryFolders.Create(temp.Library, @"Mie\Sotto\robot\x"));
+        Assert.Throws<IOException>(() => CategoryFolders.Remove(temp.Library, "Mie"));
+        Assert.Throws<IOException>(() => CategoryFolders.Rename(temp.Library, "Mie", "Vuota", scan.Projects));
+        Assert.Throws<IOException>(() => CategoryFolders.Rename(temp.Library, "Mie", @"Mie\Dentro", scan.Projects));
+        Assert.Throws<ArgumentException>(() => CategoryFolders.Remove(temp.Library, ""));
+        CategoryFolders.Rename(temp.Library, "Mie", "Nuove", scan.Projects);
+        var moved = Assert.Single(LibraryScanner.Scan(temp.Library).Projects);
+        Assert.Equal((@"Nuove\Sotto\robot", @"Nuove\Sotto", "n", 2), (moved.RelativePath, moved.Category, moved.Metadata.Notes, moved.Files.Count));
+        CategoryFolders.Remove(temp.Library, "Vuota");
+        Assert.False(Directory.Exists(Path.Combine(temp.Library, "Vuota")));
     }
 
     [Fact]

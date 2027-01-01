@@ -5,17 +5,47 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" MinHeight="160" />
+            <RowDefinition Height="1.3*" MinHeight="170" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="1.1*" MinHeight="180" />
+            <RowDefinition Height="*" MinHeight="170" />
         </Grid.RowDefinitions>
-        <StackPanel Margin="4,0,4,6">
+        <StackPanel Margin="4,0,4,8">
             <TextBlock Style="{StaticResource Heading}" Text="{Binding Project.Name}" />
-            <TextBlock Text="{Binding VariantsLabel}" Style="{StaticResource Caption}" Margin="0,2,0,2" />
-            <ListBox x:Name="Variants" ItemsSource="{Binding Variants}" SelectedValuePath="File" SelectedValue="{Binding SelectedFile}"
-                     SelectionChanged="OnVariantSelected" PreviewMouseWheel="OnVariantsWheel" AutomationProperties.Name="Modelli del progetto"
+            <TextBlock Text="{Binding VariantsLabel}" Style="{StaticResource Caption}" Margin="0,2,0,6" />
+            <WrapPanel>
+                <Button Content="Apri nello slicer" Command="{Binding OpenSlicerCommand}" Margin="0,0,8,0" />
+                <Button Content="Apri cartella" Command="{Binding OpenFolderCommand}" Margin="0,0,8,0" />
+                <CheckBox Content="Preferito" IsChecked="{Binding Favorite}" VerticalAlignment="Center" ToolTip="Ricorda di premere Salva dati" />
+            </WrapPanel>
+        </StackPanel>
+        <Border Grid.Row="1" CornerRadius="6" Background="#FF262A31" ClipToBounds="True">
+            <Grid>
+                <v:ModelViewer Mesh="{Binding Mesh}" Matrix="{Binding Transform}" Visibility="{Binding Mesh, Converter={StaticResource PresentToVisible}}" />
+                <Button Visibility="{Binding Photo, Converter={StaticResource PresentToVisible}}" Command="{Binding OpenFileCommand}" CommandParameter="{Binding SelectedFile}" Cursor="Hand"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ToolTip="Apri in grande" AutomationProperties.Name="Apri la foto in grande">
+                    <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent" Padding="6"><Image Source="{Binding Photo}" StretchDirection="DownOnly" /></Border></ControlTemplate></Button.Template>
+                </Button>
+                <ItemsControl ItemsSource="{Binding Tiles}" Focusable="False" Visibility="{Binding Tiles.Count, Converter={StaticResource PresentToVisible}}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Image Source="{Binding Image}" Margin="4" />
+                                <TextBlock Text="{Binding Label}" FontSize="11" Foreground="#FFC8CCD4" Margin="8,4" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding ViewerMessage}" Foreground="#FFC8CCD4" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="16"
+                           Visibility="{Binding ViewerMessage, Converter={StaticResource PresentToVisible}}" />
+            </Grid>
+        </Border>
+        <StackPanel Grid.Row="2" Margin="0,4,0,6">
+            <TextBlock Text="{Binding Dimensions}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.Name="{Binding Dimensions}" />
+            <ListBox x:Name="Variants" ItemsSource="{Binding Variants}" SelectedValuePath="File" SelectedValue="{Binding SelectedFile}" Margin="0,4,0,0"
+                     SelectionChanged="OnVariantSelected" PreviewMouseWheel="OnVariantsWheel" AutomationProperties.Name="Modelli e foto del progetto"
                      ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                     Padding="0,0,0,10" VirtualizingPanel.ScrollUnit="Pixel" Visibility="{Binding Models.Count, Converter={StaticResource PresentToVisible}}">
+                     Padding="0,0,0,10" VirtualizingPanel.ScrollUnit="Pixel" Visibility="{Binding HasChoice, Converter={StaticResource BoolToVisible}}">
                 <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ListBox.ItemsPanel>
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
@@ -26,53 +56,26 @@
                 </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <StackPanel Width="92" ToolTip="{Binding ToolTip}">
-                            <Border Height="76" CornerRadius="5" Background="#FF262A31">
+                        <StackPanel Width="{Binding DataContext.Library.ModelSize, RelativeSource={RelativeSource AncestorType=ListBox}}" ToolTip="{Binding ToolTip}">
+                            <Border Height="{Binding DataContext.Library.ModelImageHeight, RelativeSource={RelativeSource AncestorType=ListBox}}" CornerRadius="5" Background="#FF262A31">
                                 <Grid>
                                     <Image Source="{Binding Thumbnail}" Margin="3" />
                                     <TextBlock Text="Nessuna anteprima" Foreground="#FFC8CCD4" FontSize="11" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center"
                                                ToolTip="{Binding Problem}" Visibility="{Binding Problem, Converter={StaticResource PresentToVisible}}" />
                                 </Grid>
                             </Border>
-                            <TextBlock Text="{Binding Name}" FontSize="11" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Height="30" TextAlignment="Center" Margin="0,3,0,0" />
-                            <TextBlock Text="{Binding Group}" FontSize="10" Opacity="0.7" TextTrimming="CharacterEllipsis" TextAlignment="Center"
-                                       Visibility="{Binding Group, Converter={StaticResource PresentToVisible}}" />
+                            <TextBlock Text="{Binding Name}" FontSize="11" TextTrimming="CharacterEllipsis" TextAlignment="Center" Margin="0,3,0,0" />
+                            <TextBlock Text="{Binding Group}" FontSize="11" Opacity="0.75" TextTrimming="CharacterEllipsis" TextAlignment="Center" />
                         </StackPanel>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
-        </StackPanel>
-        <Border Grid.Row="1" CornerRadius="6" Background="#FF262A31" ClipToBounds="True">
-            <Grid>
-                <v:ModelViewer Mesh="{Binding Mesh}" Matrix="{Binding Transform}" />
-                <TextBlock Text="{Binding ViewerMessage}" Foreground="#FFC8CCD4" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="16"
-                           Visibility="{Binding ViewerMessage, Converter={StaticResource PresentToVisible}}" />
-            </Grid>
-        </Border>
-        <StackPanel Grid.Row="2" Margin="0,6">
-            <ItemsControl ItemsSource="{Binding Tiles}" Focusable="False">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <StackPanel Margin="2,0">
-                            <Border Height="72" CornerRadius="4" Background="#FF262A31"><Image Source="{Binding Image}" Margin="4" /></Border>
-                            <TextBlock Text="{Binding Label}" FontSize="11" Opacity="0.7" HorizontalAlignment="Center" />
-                        </StackPanel>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock Text="{Binding Dimensions}" HorizontalAlignment="Center" Margin="0,2,0,0" AutomationProperties.Name="{Binding Dimensions}" />
         </StackPanel>
 
         <TabControl Grid.Row="3">
             <TabItem Header="Progetto">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4">
                     <StackPanel Margin="4">
-                        <WrapPanel>
-                            <Button Content="Apri nello slicer" Command="{Binding OpenSlicerCommand}" Margin="0,0,8,4" />
-                            <Button Content="Apri cartella" Command="{Binding OpenFolderCommand}" Margin="0,0,8,4" />
-                            <CheckBox Content="Preferito" IsChecked="{Binding Favorite}" VerticalAlignment="Center" Margin="0,0,0,4" />
-                        </WrapPanel>
                         <TextBlock Text="Nome" Style="{StaticResource Caption}" />
                         <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nome" />
                         <TextBlock Text="Categoria (usa \ per le sottocategorie)" Style="{StaticResource Caption}" />
@@ -103,6 +106,12 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+            <TabItem Header="{Binding OtherFilesLabel}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Doppio clic o Invio per aprire." Style="{StaticResource Caption}" Margin="6,6,0,4" />
+                    <ListBox ItemsSource="{Binding OtherFiles}" DisplayMemberPath="RelativePath" MouseDoubleClick="OnFileOpen" KeyDown="OnFileKey" AutomationProperties.Name="Foto e file del progetto" />
+                </DockPanel>
+            </TabItem>
             <TabItem Header="Modifica STL">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4">
                     <StackPanel Margin="4">
@@ -131,9 +140,6 @@
                         </WrapPanel>
                     </StackPanel>
                 </ScrollViewer>
-            </TabItem>
-            <TabItem Header="{Binding OtherFilesLabel}">
-                <ListBox ItemsSource="{Binding OtherFiles}" DisplayMemberPath="RelativePath" AutomationProperties.Name="Altri file" />
             </TabItem>
         </TabControl>
     </Grid>

@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Keep your 3D printing projects in order.</strong><br />
-  A Windows app that indexes a folder of STL, 3MF and OBJ files, shows previews, sorts everything by category and unpacks downloaded ZIPs on its own.
+  A Windows app that indexes a folder of STL, 3MF and OBJ files, shows previews and photos, and proposes a category for every new download.
 </p>
 
 <p align="center">
@@ -26,14 +26,14 @@
 
 ## Features
 
-- **Library:** category tree, thumbnails, and search by name, tag, author, notes or file. Browsing never changes your projects.
-- **Variants:** every model of a project appears in a strip of thumbnails that scrolls with the mouse wheel. Click one to open it in the 3D viewer.
+- **Library:** category tree with your own categories and the Thingiverse ones, adjustable thumbnails, and search by name, tag, author, notes or file. Every project shows its author, so projects with the same name stay distinct.
+- **Variants and photos:** models and photos of a project share one strip. Click a model for the 3D viewer, or a photo to see it large. Text files open in the app too.
 - **Previews:** four views of each STL, 3MF and OBJ, rendered in the background.
-- **Reorganize:** shows where every file will go, applies only what you confirm, and can be undone.
-- **Automatic ZIPs:** a ZIP with at least one STL, 3MF or OBJ found in the library is extracted into the matching category, then moved to the Recycle Bin. If the project already exists, only the missing files are added. You can turn this off, or extend it to new ZIPs in your Downloads folder.
+- **New downloads:** choose the folders to watch. When a ZIP, a model or a project folder arrives there, or in the library, the app proposes a category. Nothing is imported until you confirm.
+- **Thingiverse:** browse and search the site in a built-in browser. Your downloads go straight to the category confirmation. A badge shows whether you are signed in.
+- **Reorganize:** shows where every file will go, applies only what you confirm, and can be undone. It can also propose the Thingiverse category for each existing project.
 - **Manual import:** ZIPs, models and folders, also by drag and drop.
 - **STL edits:** rotate, scale, convert inches and millimetres, drop to the plate and center, always saved as a new copy.
-- **Thingiverse:** search in the browser and import the downloaded ZIP. Direct search is currently blocked by the site, see [Known limits](#known-limits).
 
 The interface and the category names are in Italian only. Categories come from the words in project names, tags and model file names.
 
@@ -43,7 +43,7 @@ The interface and the category names are in Italian only. Categories come from t
 2. Start 3dhelper and choose the folder that holds your projects.
 3. Open **Riordina** to review the proposed order. Nothing moves until you confirm.
 
-**Automatic extraction is on by default for the folder you choose.** If you want to keep your ZIPs where they are, turn it off in **Impostazioni**.
+To have new downloads proposed automatically, add your download folder in **Impostazioni → Cartelle analizzate**. After you confirm an import, the original goes to the Recycle Bin; you can turn this off.
 
 A reorganized project looks like this:
 
@@ -54,7 +54,7 @@ Category\Project name\
   .3dhelper\project.json  category, tags, source, author, license, notes
 ```
 
-What you type about a project lives only in its `project.json`. Index, previews and the reorganization journal are in `%LOCALAPPDATA%\3dhelper` and stay there after uninstalling.
+What you type about a project lives only in its `project.json`. Index, previews, browser profile and the reorganization journal are in `%LOCALAPPDATA%\3dhelper` and stay there after uninstalling.
 
 ## Build from source
 
@@ -75,16 +75,16 @@ With Inno Setup 6 installed, `./tools/build-installer.ps1` creates the setup in 
 | `src/ThreeDHelper.App` | WPF interface (MVVM) |
 | `tests/ThreeDHelper.Tests` | xUnit tests; they do not cover the interface |
 
-Set `THREEDHELPER_DATA` to keep the app data in another folder while testing. A new model site is a new implementation of `IModelSource`.
+Set `THREEDHELPER_DATA` to keep the app data in another folder while testing.
 
 ## Known limits
 
-- Thingiverse search and download inside the app don't work yet: the site's anti-bot check blocks the requests before reading the token.
+- The Thingiverse tab needs the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), already present on Windows 11. If the site asks you to prove you are human, you complete the check yourself: the app doesn't bypass it.
 - STEP, F3D, SCAD and G-code files are listed without a preview.
 - Only ZIP archives are imported, not RAR or 7z. A ZIP inside another ZIP is not extracted.
-- Automatic extraction can't be undone from **Riordina**: delete the project and, if needed, restore the ZIP from the Recycle Bin.
+- An import can't be undone from **Riordina**: delete the project and, if needed, restore the ZIP from the Recycle Bin.
 - Undoing a reorganization only finds files that are still in the library.
-- The automatic category can be wrong: correct it in the project's tab, then use **Riordina**.
+- The proposed category can be wrong: correct it in the project's tab, then use **Riordina**.
 
 ## License
 

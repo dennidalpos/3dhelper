@@ -14,7 +14,7 @@ namespace ThreeDHelper.Ui.ViewModels;
 
 public sealed record PreviewTile(string Label, ImageSource? Image);
 
-/// <summary>Un modello del progetto nella striscia di miniature.</summary>
+/// <summary>Un modello o una foto del progetto nella striscia di miniature.</summary>
 public sealed partial class VariantTile(ProjectFile file) : ObservableObject
 {
     public ProjectFile File { get; } = file;
@@ -22,6 +22,7 @@ public sealed partial class VariantTile(ProjectFile file) : ObservableObject
     /// <summary>Sottocartella, senza quella standard "files" comune a tutti.</summary>
     public string Group { get; } = (Path.GetDirectoryName(file.RelativePath) ?? "") switch
     {
+        _ when file.Kind == FileKind.Image => "Foto",
         var d when d.Equals("files", StringComparison.OrdinalIgnoreCase) => "",
         var d when d.StartsWith("files\\", StringComparison.OrdinalIgnoreCase) => d[6..],
         var d => d,
@@ -62,19 +63,28 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         Favorite = m.Favorite;
         IncludeSubfolders = m.IncludeSubfolders;
         Models = [.. project.Models];
-        Variants = [.. Models.Select(f => new VariantTile(f))];
+        Photos = [.. project.Files.Where(f => f.Kind == FileKind.Image)];
+        Variants = [.. Models.Concat(Photos).Select(f => new VariantTile(f))];
         _ready = true;
-        SelectedFile = Models.FirstOrDefault(f => f.RelativePath == file) ?? Models.FirstOrDefault();
+        SelectedFile = Variants.FirstOrDefault(v => v.File.RelativePath == file)?.File ?? Variants.FirstOrDefault()?.File;
         _ = LoadThumbnailsAsync(_lifetime.Token);
     }
 
     public Project Project { get; }
     public string Folder => Path.Combine(_root, Project.RelativePath);
     public IReadOnlyList<ProjectFile> Models { get; }
+    public IReadOnlyList<ProjectFile> Photos { get; }
     public IReadOnlyList<VariantTile> Variants { get; }
-    public string VariantsLabel => Models.Count == 1 ? "1 modello" : $"{Models.Count} modelli";
+    public bool HasChoice => Variants.Count > 1;
+    public LibraryViewModel Library => _library;
+    public string VariantsLabel => string.Join(" · ", new[]
+    {
+        string.IsNullOrWhiteSpace(Project.Metadata.Author) ? "Autore sconosciuto" : $"di {Project.Metadata.Author}",
+        Models.Count == 1 ? "1 modello" : $"{Models.Count} modelli",
+        Photos.Count switch { 0 => "", 1 => "1 foto", var n => $"{n} foto" },
+    }.Where(t => t.Length > 0));
     public IReadOnlyList<ProjectFile> OtherFiles => [.. Project.Files.Where(f => f.Kind != FileKind.Model)];
-    public string OtherFilesLabel => $"Altri file ({OtherFiles.Count})";
+    public string OtherFilesLabel => $"Foto e file ({OtherFiles.Count})";
     public IReadOnlyList<string> Categories => _library.Categories;
     public bool IsSourceGuessed => SourceUrl.Length > 0 && !Project.Metadata.SourceConfirmed && SourceUrl == Project.Metadata.SourceUrl;
     public IReadOnlyList<UnitChoice> Units { get; } =
@@ -94,7 +104,8 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial bool Favorite { get; set; }
     [ObservableProperty] public partial bool IncludeSubfolders { get; set; }
 
-    [ObservableProperty] public partial ProjectFile? SelectedFile { get; set; }
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(OpenSlicerCommand))] public partial ProjectFile? SelectedFile { get; set; }
+    [ObservableProperty] public partial ImageSource? Photo { get; set; }
     [ObservableProperty] public partial IReadOnlyList<PreviewTile> Tiles { get; set; } = [];
     [ObservableProperty] public partial string Dimensions { get; set; } = "";
     [ObservableProperty] public partial string? ViewerMessage { get; set; }
@@ -141,8 +152,10 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
                 // Fuori dal thread dell'interfaccia: un progetto può avere decine di modelli.
                 var (image, problem) = await Task.Run(async () =>
                 {
-                    var info = await _previews.GetAsync(Path.Combine(Folder, tile.File.RelativePath), ct);
-                    return (info.Hash is null ? null : Shell.LoadImage(_previews.PathFor(info.Hash, PreviewView.Isometric), 176), info.Error);
+                    var full = Path.Combine(Folder, tile.File.RelativePath);
+                    if (tile.File.Kind == FileKind.Image) return Shell.LoadPhoto(full, 256) is { } photo ? (photo, null) : ((ImageSource?)null, "Immagine non leggibile.");
+                    var info = await _previews.GetAsync(full, ct);
+                    return (info.Hash is null ? null : Shell.LoadImage(_previews.PathFor(info.Hash, PreviewView.Isometric), 256), info.Error);
                 }, ct);
                 if (ct.IsCancellationRequested) return;
                 (tile.Thumbnail, tile.Problem) = (image, problem);
@@ -157,17 +170,27 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         _load = new CancellationTokenSource();
         var ct = _load.Token;
         Mesh = null;
+        Photo = null;
         Tiles = [];
         Dimensions = "";
         if (file is null)
         {
-            ViewerMessage = "Questo progetto non contiene modelli con anteprima.";
+            ViewerMessage = "Questo progetto non contiene modelli o foto da mostrare.";
             return;
         }
         ViewerMessage = "Caricamento…";
         var path = Path.Combine(Folder, file.RelativePath);
         try
         {
+            if (file.Kind == FileKind.Image)
+            {
+                var photo = await Task.Run(() => Shell.LoadPhoto(path, 1600), ct);
+                if (ct.IsCancellationRequested) return;
+                Photo = photo;
+                ViewerMessage = photo is null ? "Immagine non leggibile." : null;
+                Dimensions = Path.GetFileName(path);
+                return;
+            }
             var info = await _previews.GetAsync(path, ct);
             if (ct.IsCancellationRequested) return;
             if (info.Error is not null)
@@ -175,11 +198,12 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
                 ViewerMessage = info.Error;
                 return;
             }
-            Tiles = [.. Enum.GetValues<PreviewView>().Select(v => new PreviewTile(ViewLabels[(int)v], Shell.LoadImage(_previews.PathFor(info.Hash!, v), 160)))];
             Dimensions = $"{info.SizeX:0.##} × {info.SizeY:0.##} × {info.SizeZ:0.##} mm · {info.Triangles:N0} triangoli";
             if (info.Triangles > MaxViewerTriangles)
             {
-                ViewerMessage = "Modello troppo pesante per il viewer: usa le anteprime.";
+                // Troppo pesante per il viewer: restano le quattro viste già pronte.
+                ViewerMessage = null;
+                Tiles = [.. Enum.GetValues<PreviewView>().Select(v => new PreviewTile(ViewLabels[(int)v], Shell.LoadImage(_previews.PathFor(info.Hash!, v), PreviewService.Size)))];
                 return;
             }
             var mesh = await Task.Run(() => MeshLoader.Load(path, ct), ct);
@@ -288,7 +312,20 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         if (!Shell.OpenWeb(SourceUrl)) _status.Message = "L'origine non è un indirizzo web valido.";
     }
 
+    /// <summary>Apre foto e testi in una finestra dell'app, gli altri file con il loro programma.</summary>
     [RelayCommand]
+    private Task OpenFileAsync(ProjectFile? file) => _status.RunAsync(null, () =>
+    {
+        if (file is null) return Task.CompletedTask;
+        var path = Path.Combine(Folder, file.RelativePath);
+        if (Views.FileViewer.CanShow(file)) Views.FileViewer.Show(Project.Name, Folder, [.. OtherFiles.Where(Views.FileViewer.CanShow)], file);
+        else if (!Shell.OpenProjectFile(path)) _status.Message = $"{Path.GetFileName(path)}: per sicurezza l'app non apre questo tipo di file, te lo mostra nella cartella.";
+        return Task.CompletedTask;
+    });
+
+    private bool CanOpenSlicer => SelectedFile is { Kind: FileKind.Model };
+
+    [RelayCommand(CanExecute = nameof(CanOpenSlicer))]
     private Task OpenSlicerAsync() => _status.RunAsync("Apertura…", () =>
     {
         if (SelectedFile is { } file)

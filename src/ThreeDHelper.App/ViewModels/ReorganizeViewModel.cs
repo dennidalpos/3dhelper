@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ThreeDHelper.Core.Library;
 using ThreeDHelper.Infrastructure.Library;
 using ThreeDHelper.Infrastructure.Reorganize;
 
@@ -28,7 +29,13 @@ public sealed partial class ReorganizeViewModel(LibraryViewModel library, Reorga
     public void UpdateUndo() => CanUndo = library.Root is { } root && reorganizer.CanUndo(root);
 
     [RelayCommand]
-    private Task ComputeAsync() => status.RunAsync("Calcolo delle proposte…", async () =>
+    private Task ComputeAsync() => ProposeAsync(null);
+
+    /// <summary>Propone la categoria di Thingiverse equivalente a quella attuale, solo per i progetti che ne hanno una.</summary>
+    [RelayCommand]
+    private Task ComputeSiteAsync() => ProposeAsync(CategorySuggester.Convert);
+
+    private Task ProposeAsync(Func<Project, string?>? convert) => status.RunAsync("Calcolo delle proposte…", async () =>
     {
         if (library.Root is not { } root)
         {
@@ -36,11 +43,18 @@ public sealed partial class ReorganizeViewModel(LibraryViewModel library, Reorga
             return;
         }
         // Si parte sempre da una lettura nuova: l'indice potrebbe non essere aggiornato.
-        var plan = await Task.Run(() => ReorganizePlanner.Plan(root, LibraryScanner.Scan(root).Projects));
+        var plan = await Task.Run(() =>
+        {
+            var projects = LibraryScanner.Scan(root).Projects;
+            if (convert is null) return ReorganizePlanner.Plan(root, projects);
+            var changed = projects.Select(p => (Project: p, Category: p.RelativePath.Length == 0 ? null : convert(p))).ToList();
+            var paths = changed.Where(c => c.Category is not null).Select(c => c.Project.RelativePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return [.. ReorganizePlanner.Plan(root, [.. changed.Select(c => c.Category is null ? c.Project : c.Project with { Category = c.Category })]).Where(p => paths.Contains(p.Project.RelativePath))];
+        });
         Rows.Clear();
         foreach (var item in plan) Rows.Add(new PlanRow(item));
         HasRows = Rows.Count > 0;
-        Hint = HasRows ? $"{Rows.Count} progetti da sistemare. Togli la spunta a quelli da lasciare come sono." : "Tutti i progetti sono già in ordine.";
+        Hint = HasRows ? $"{Rows.Count} progetti da sistemare. Togli la spunta a quelli da lasciare come sono." : convert is null ? "Tutti i progetti sono già in ordine." : "Nessun progetto da spostare: le altre sono categorie solo tue.";
         status.Message = "";
         UpdateUndo();
     });

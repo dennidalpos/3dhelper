@@ -1,14 +1,11 @@
 using System.IO;
-using System.Net.Http;
 using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using ThreeDHelper.Core.Sources;
 using ThreeDHelper.Infrastructure;
 using ThreeDHelper.Infrastructure.Import;
 using ThreeDHelper.Infrastructure.Library;
-using ThreeDHelper.Infrastructure.Online;
 using ThreeDHelper.Infrastructure.Previews;
 using ThreeDHelper.Infrastructure.Reorganize;
 using ThreeDHelper.Ui.ViewModels;
@@ -36,10 +33,7 @@ public partial class App : Application
             .AddSingleton<PreviewService>()
             .AddSingleton(new ProjectImporter())
             .AddSingleton<Reorganizer>()
-            .AddSingleton<ITokenStore>(new CredentialStore())
-            .AddSingleton(new HttpClient { Timeout = TimeSpan.FromSeconds(60) })
-            .AddSingleton<IModelSource, ThingiverseSource>()
-            .AddSingleton<OnlineImporter>()
+            .AddSingleton<Inbox>()
             .AddSingleton<StatusViewModel>()
             .AddSingleton<LibraryViewModel>()
             .AddSingleton<ReorganizeViewModel>()

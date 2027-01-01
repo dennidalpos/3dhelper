@@ -5,45 +5,89 @@ namespace ThreeDHelper.Core.Library;
 public static partial class CategorySuggester
 {
     public const string Fallback = "Altro";
+    private const string Supplies = @"Casa\Articoli per la casa";
 
     // L'ordine conta: vince la prima regola con una parola in comune. Le categorie più specifiche vengono prima.
-    private static readonly (string Category, string[] Words)[] Rules =
+    // "Personal" è una categoria senza equivalente su Thingiverse: si usa solo se l'utente la ha già.
+    private static readonly (string Category, string? Personal, string[] Words)[] Rules =
     [
-        ("Natale", ["christmas", "xmas", "natale", "natalizio", "natalizia", "santa", "reindeer", "renna", "bauble", "ornament", "advent", "avvento", "snowman", "gift"]),
-        ("Placche elettriche", ["placca", "placche", "placchetta", "bticino", "vimar", "gewiss", "wallplate", "faceplate"]),
-        ("Lampade", ["lamp", "lampada", "lampade", "lampshade", "lithophane", "litofania", "lantern", "lanterna", "chandelier", "tealight", "paralume"]),
-        ("Monete", ["coin", "cash", "moneta", "monete", "euro"]),
-        ("Bagno", ["soap", "sapone", "toothbrush", "toothpaste", "spazzolino", "shower", "doccia", "bathroom", "bagno", "toilet", "razor"]),
-        ("Vasi", ["vase", "vaso", "vasi", "planter", "flowerpot", "flower", "succulent", "cactus", "plant", "fioriera", "pianta"]),
-        ("Cucina", ["kitchen", "cucina", "spice", "spezie", "portaspezie", "cutlery", "posate", "towel", "garbage", "tagliere", "mug", "cup", "coaster",
+        (@"Casa\Decorazioni", "Natale", ["christmas", "xmas", "natale", "natalizio", "natalizia", "santa", "reindeer", "renna", "bauble", "ornament", "advent", "avvento", "snowman", "gift"]),
+        (Supplies, "Placche elettriche", ["placca", "placche", "placchetta", "bticino", "vimar", "gewiss", "wallplate", "faceplate"]),
+        (@"Moda\Portachiavi", null, ["keychain", "keyring", "portachiavi"]),
+        (@"Moda\Orecchini", null, ["earring", "orecchino", "orecchini"]),
+        (@"Moda\Bracciali", null, ["bracelet", "bracciale", "bracciali"]),
+        (@"Moda\Gioielli", null, ["jewelry", "jewellery", "necklace", "pendant", "collana", "ciondolo", "gioiello", "gioielli"]),
+        (@"Moda\Occhiali", null, ["glasses", "sunglasses", "eyeglass", "occhiali"]),
+        (@"Moda\Costumi", null, ["costume", "cosplay", "mask", "maschera", "helmet"]),
+        (@"Casa\Decorazioni", null, ["lamp", "lampada", "lampade", "lampshade", "lithophane", "litofania", "lantern", "lanterna", "chandelier", "tealight", "paralume"]),
+        (@"Arte\Monete e distintivi", null, ["coin", "cash", "moneta", "monete", "euro", "badge", "medal", "medaglia"]),
+        (@"Casa\Bagno", null, ["soap", "sapone", "toothbrush", "toothpaste", "spazzolino", "shower", "doccia", "bathroom", "bagno", "toilet", "razor"]),
+        (@"Casa\Decorazioni", null, ["vase", "vaso", "vasi", "flower"]),
+        (@"Casa\Giardino", null, ["planter", "flowerpot", "succulent", "cactus", "plant", "fioriera", "pianta", "garden", "giardino", "sprinkler"]),
+        (@"Casa\Cucina", null, ["kitchen", "cucina", "spice", "spezie", "portaspezie", "cutlery", "posate", "towel", "garbage", "tagliere", "mug", "cup", "coaster",
             "cookie", "coffee", "caffè", "fridge", "knife", "fork", "spoon", "pan", "bottle"]),
-        // Dopo Cucina, così "pots and pans" non finisce tra i vasi.
-        ("Vasi", ["pot"]),
-        ("Natale", ["snowflake"]),
-        ("Bambini", ["baby", "toy", "kid", "child", "children", "bimbi", "bambini", "giocattolo", "puzzle", "rattle", "sonaglio", "dinosaur", "flexi", "articulated",
-            "octopus", "elephant", "horse", "rex", "doll", "fidget"]),
-        ("Elettronica", ["nuc", "raspberry", "arduino", "esp32", "pcb", "usb", "hdmi", "cable", "cord", "smartphone", "phone", "iphone", "tablet", "laptop", "headphone",
-            "battery", "batteries", "batterie", "charger", "server"]),
-        ("Stampante e utensili", ["printer", "stampante", "stampanti", "filament", "filamento", "extruder", "nozzle", "ender", "prusa", "bambu", "spool", "calibration", "benchy",
-            "tool", "utensile", "utensili", "screwdriver", "wrench", "plier", "drill", "tweezer", "clamp", "jig", "zip", "screw"]),
-        ("Contenitori", ["box", "container", "contenitore", "contenitori", "scatola", "storage", "organizer", "organiser", "drawer", "cassetto", "basket", "tray", "stackable", "gridfinity", "pen", "pencil", "penne"]),
-        ("Casa", ["hook", "gancio", "ganci", "hanger", "key", "chiavi", "holder", "ashtray", "cigarette", "trash", "bin", "clip", "shelf", "mensola", "stand", "mount", "bracket",
-            "door", "car", "cart", "knob", "adapter", "replacement", "spare", "ricambio", "ricambi", "gear"]),
+        // Dopo Cucina, così "pots and pans" non finisce in giardino.
+        (@"Casa\Giardino", null, ["pot"]),
+        (@"Casa\Decorazioni", "Natale", ["snowflake"]),
+        (@"Casa\Animali domestici", null, ["pet", "litter", "leash", "kennel", "birdhouse", "feeder", "guinzaglio"]),
+        (@"Giochi\Scacchi", null, ["chess", "scacchi"]),
+        (@"Giochi\Dadi", null, ["dice", "dadi", "d20"]),
+        (@"Giochi\Rompicapo", null, ["puzzle", "rompicapo"]),
+        (@"Giochi\Giocattoli meccanici", null, ["baby", "toy", "kid", "child", "children", "bimbi", "bambini", "giocattolo", "rattle", "sonaglio", "flexi", "articulated", "fidget", "doll"]),
+        (@"Modelli\Animali", null, ["dinosaur", "octopus", "elephant", "horse", "rex", "cat", "dog", "gatto", "cane", "owl", "bear", "orso", "frog", "bird", "fish"]),
+        (@"Modelli\Creature", null, ["dragon", "drago", "monster", "mostro", "alien"]),
+        (@"Gadget\Telefono", null, ["smartphone", "phone", "iphone", "telefono"]),
+        (@"Gadget\Tablet", null, ["tablet", "ipad", "kindle"]),
+        (@"Gadget\Audio", null, ["headphone", "earbud", "airpod", "speaker", "cuffie"]),
+        (@"Gadget\Fotocamera", null, ["camera", "gopro", "tripod", "lens", "fotocamera"]),
+        (@"Gadget\Videogiochi", null, ["xbox", "playstation", "ps5", "nintendo", "joystick", "controller"]),
+        (@"Gadget\Computer", null, ["nuc", "laptop", "usb", "hdmi", "keyboard", "server", "ssd", "computer"]),
+        (@"Hobby\Elettronica", null, ["raspberry", "arduino", "esp32", "pcb", "cable", "cord", "battery", "batteries", "batterie", "charger", "led", "sensor"]),
+        (@"Stampa 3D\Test di stampa", null, ["calibration", "benchy", "calibrazione"]),
+        (@"Stampa 3D\Estrusori", null, ["extruder", "nozzle", "hotend", "estrusore"]),
+        (@"Stampa 3D\Accessori stampante", null, ["printer", "stampante", "stampanti", "filament", "filamento", "ender", "prusa", "bambu", "spool"]),
+        (@"Utensili\Utensili a mano", null, ["tool", "utensile", "utensili", "screwdriver", "wrench", "plier", "drill", "tweezer", "clamp", "jig", "zip", "screw"]),
+        (@"Casa\Ufficio", null, ["pen", "pencil", "penne", "desk", "scrivania", "office", "bookmark"]),
+        (@"Casa\Contenitori", null, ["box", "container", "contenitore", "contenitori", "scatola", "basket", "stackable"]),
+        (@"Casa\Organizzazione", null, ["storage", "organizer", "organiser", "drawer", "cassetto", "tray", "gridfinity", "hook", "gancio", "ganci", "hanger", "shelf", "mensola"]),
+        (@"Hobby\Auto", null, ["car", "auto", "motorcycle", "bike"]),
+        (@"Casa\Ricambi", null, ["replacement", "spare", "ricambio", "ricambi", "adapter", "knob", "gear"]),
+        (@"Arte\Insegne e loghi", null, ["sign", "logo", "insegna", "letter", "font"]),
+        (@"Arte\Sculture", null, ["statue", "bust", "sculpture", "statua", "scultura", "figurine"]),
+        (Supplies, null, ["key", "chiavi", "holder", "ashtray", "cigarette", "trash", "bin", "clip", "stand", "mount", "bracket", "door", "cart"]),
     ];
 
-    public static readonly IReadOnlyList<string> Defaults = [.. Rules.Select(r => r.Category).Distinct().Order(StringComparer.CurrentCultureIgnoreCase), Fallback];
+    // Equivalenti delle categorie usate fino alla 0.2, quando le parole del progetto non dicono di più.
+    private static readonly Dictionary<string, string> Former = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Bagno"] = @"Casa\Bagno", ["Bambini"] = "Giochi", ["Casa"] = Supplies, ["Contenitori"] = @"Casa\Contenitori", ["Cucina"] = @"Casa\Cucina",
+        ["Elettronica"] = @"Hobby\Elettronica", ["Lampade"] = @"Casa\Decorazioni", ["Monete"] = @"Arte\Monete e distintivi", ["Stampante e utensili"] = "Utensili", ["Vasi"] = @"Casa\Decorazioni",
+    };
+    // Categorie che raccolgono cose diverse: qui contano prima le parole del progetto.
+    private static readonly HashSet<string> Mixed = new(StringComparer.OrdinalIgnoreCase) { "Bambini", "Casa", "Elettronica", "Stampante e utensili", Fallback };
 
     // Separa "VaseV300" in "Vase V 300" e "1-baseFine" in "1 base Fine".
     [GeneratedRegex(@"\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+")] private static partial Regex Words();
 
     [GeneratedRegex(@"\b(vase|spiral)[ _-]mode\b", RegexOptions.IgnoreCase)] private static partial Regex PrintMode();
 
-    /// <summary>Preferisce una categoria già presente nella libreria, poi le regole, infine "Altro".</summary>
+    /// <summary>Preferisce una categoria personale nominata dal progetto, poi la struttura di Thingiverse, infine "Altro".</summary>
     /// <param name="fileNames">Nomi dei modelli, usati solo se nome e tag non bastano.</param>
     public static string Suggest(string name, IEnumerable<string> tags, IEnumerable<string> existing, IEnumerable<string>? fileNames = null)
     {
         var used = existing.Order(StringComparer.OrdinalIgnoreCase).ToList();
-        return Match(tags.Append(name), used) ?? Match(fileNames ?? [], used) ?? Existing(Fallback, used);
+        return Match(tags.Append(name), used) ?? Match(fileNames ?? [], used) ?? Fallback;
+    }
+
+    /// <summary>Categoria di Thingiverse equivalente a quella attuale; null se il progetto sta già bene dov'è, per esempio in una categoria solo dell'utente.</summary>
+    public static string? Convert(Project project)
+    {
+        var current = project.Category;
+        var isFallback = current.Equals(Fallback, StringComparison.OrdinalIgnoreCase);
+        if (project.IsLoose || (!Former.ContainsKey(current) && !isFallback)) return null;
+        var found = Mixed.Contains(current) ? Match(project.Metadata.Tags.Append(project.Name), []) ?? Match(project.Models.Select(m => Path.GetFileNameWithoutExtension(m.RelativePath)), []) : null;
+        var target = found ?? (isFallback ? Fallback : Former[current]);
+        return target.Equals(current, StringComparison.OrdinalIgnoreCase) ? null : target;
     }
 
     private static string? Match(IEnumerable<string> texts, List<string> existing)
@@ -57,15 +101,12 @@ public static partial class CategorySuggester
             words.UnionWith(Words().Matches(text).Select(m => m.Value));
         }
         foreach (var category in existing)
-            if (category.Split('\\')[^1].Split(' ').All(words.Contains))
+            if (!CategoryCatalog.Contains(category) && category.Split('\\')[^1].Split(' ').All(words.Contains))
                 return category;
-        foreach (var (category, keys) in Rules)
+        foreach (var (category, personal, keys) in Rules)
             if (keys.Any(k => words.Contains(k) || words.Contains(k + "s") || words.Contains(k + "es")))
-                return Existing(category, existing);
+                // Una sola grafia per categoria: su Windows "natale" e "Natale" sono la stessa cartella.
+                return existing.FirstOrDefault(c => c.Equals(personal, StringComparison.OrdinalIgnoreCase)) ?? category;
         return null;
     }
-
-    // Una sola grafia per categoria: su Windows "vasi" e "Vasi" sono la stessa cartella.
-    private static string Existing(string category, List<string> existing) =>
-        existing.FirstOrDefault(c => c.Equals(category, StringComparison.OrdinalIgnoreCase)) ?? category;
 }
