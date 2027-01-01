@@ -15,7 +15,7 @@
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="HelixToolkit.Wpf.SharpDX" Version="3.1.2" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
     <ProjectReference Include="..\ThreeDHelper.Infrastructure\ThreeDHelper.Infrastructure.csproj" />
   </ItemGroup>
