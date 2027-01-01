@@ -71,8 +71,11 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         _saved = Snapshot;
         _ready = true;
         SelectedFile = Variants.FirstOrDefault(v => v.File.RelativePath == file)?.File ?? Variants.FirstOrDefault()?.File;
-        _ = LoadThumbnailsAsync(_lifetime.Token);
+        Reading = Task.WhenAll(Reading, LoadThumbnailsAsync(_lifetime.Token));
     }
+
+    /// <summary>Letture dei file del progetto ancora in corso.</summary>
+    public Task Reading { get; private set; } = Task.CompletedTask;
 
     public Project Project { get; }
     /// <summary>Falso se la cartella è scollegata: i dati si leggono ma niente si può modificare.</summary>
@@ -157,7 +160,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
                 _ = UpdateTransformAsync();
                 break;
             case nameof(SelectedFile):
-                _ = LoadAsync(SelectedFile);
+                Reading = Task.WhenAll(Reading, LoadAsync(SelectedFile));
                 break;
         }
     }

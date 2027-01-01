@@ -373,7 +373,19 @@ public class MultiRootFollowUpTests
         // Resta un solo file: eliminarlo riguarda il progetto, e lo chiede.
         await app.Library.Detail!.DeleteFileCommand.ExecuteAsync(project.Files[0]);
         Assert.Equal("Eliminare il progetto", hooks.Asks[^1]);
+        Assert.False(app.Status.IsProblem, app.Status.Message);
         Assert.Empty(app.Library.Cards);
+    });
+
+    [Fact]
+    public Task File_changes_wait_for_the_reads_of_the_open_project() => Wpf.RunAsync(async () =>
+    {
+        using var hooks = new DialogHooks();
+        using var app = await OpenTwoAsync(t => t.AddModel(@"casa\gancio\a.stl"));
+        app.Library.SelectedCard = app.Library.Cards[0];
+        var reading = app.Library.Detail!.Reading;
+        Assert.False(reading.IsCompleted);
+        await app.Library.RunExclusiveAsync(() => { Assert.True(reading.IsCompleted); return Task.CompletedTask; });
     });
 
     [Fact]

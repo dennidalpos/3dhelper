@@ -117,6 +117,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private readonly SemaphoreSlim _scanGate = new(1);
     private CancellationTokenSource _rootLifetime = new();
     private CancellationTokenSource? _previewRun;
+    private Task _previewing = Task.CompletedTask;
     private readonly Inbox _inbox;
     private readonly Reorganizer _reorganizer;
     private readonly string _browserDownloads;
@@ -982,6 +983,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         PauseWatching();
         try
         {
+            // Windows non sposta una cartella con un file aperto: si lasciano finire le letture dell'app, senza aspettarle all'infinito.
+            var reads = new[] { Detail?.Reading ?? Task.CompletedTask, _previewRun is { IsCancellationRequested: true } ? _previewing : Task.CompletedTask };
+            if (reads.Any(r => !r.IsCompleted)) await Task.WhenAny(Task.WhenAll(reads), Task.Delay(TimeSpan.FromSeconds(3)));
             await action();
         }
         finally
@@ -1290,7 +1294,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         StopPreviews();
         _ = UpdateDuplicatesAsync();
         var run = _previewRun = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
-        _ = CreatePreviewsAsync([.. Cards], run.Token);
+        _previewing = Task.WhenAll(_previewing, CreatePreviewsAsync([.. Cards], run.Token));
     }
 
     private async Task CreatePreviewsAsync(List<ProjectCard> cards, CancellationToken ct)
