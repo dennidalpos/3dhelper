@@ -281,7 +281,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         catch (OperationCanceledException) { }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
         {
-            ViewerMessage = e.Message;
+            ViewerMessage = Infrastructure.Problems.Describe(e);
         }
     }
 

@@ -27,7 +27,7 @@ public partial class MessageDialog : Window
     public static bool? Ask(string title, string message, string yes, string? no = null)
     {
         if (AskHook is { } hook) return hook(title, message, yes, no);
-        var dialog = new MessageDialog(title, message, yes, no, "Annulla");
+        var dialog = new MessageDialog(title, message, yes, no, yes.StartsWith("Annulla", StringComparison.Ordinal) ? "Lascia com'è" : "Annulla"); // due "Annulla" vicini non si distinguono
         dialog.ShowDialog();
         return dialog._answer;
     }

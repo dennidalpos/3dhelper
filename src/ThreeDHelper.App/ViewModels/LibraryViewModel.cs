@@ -734,7 +734,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
                 {
-                    failures.Add($"{Path.GetFileName(item.Source)}: {e.Message}");
+                    failures.Add($"{Path.GetFileName(item.Source)}: {Infrastructure.Problems.Describe(e)}");
                 }
             }
         }));
@@ -1387,7 +1387,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
             {
-                problems.Add($"{Path.GetFileName(source)}: {e.Message}");
+                problems.Add($"{Path.GetFileName(source)}: {Infrastructure.Problems.Describe(e)}");
                 return null;
             }
         }).OfType<ImportProposal>().ToList());

@@ -55,14 +55,14 @@ public sealed class PreviewService(AppPaths paths, LibraryIndex index)
         }
         catch (Exception e) when (e is InvalidDataException or NotSupportedException)
         {
-            var failure = Failure(e.Message);
+            var failure = Failure(Problems.Describe(e));
             index.SavePreview(file, length, modified, failure);
             return failure;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // Errore temporaneo, per esempio un file aperto altrove: non si salva, così si riprova.
-            return Failure(e.Message);
+            return Failure(Problems.Describe(e));
         }
         finally
         {

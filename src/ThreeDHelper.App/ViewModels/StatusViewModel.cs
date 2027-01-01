@@ -34,7 +34,7 @@ public sealed partial class StatusViewModel : ObservableObject
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException
             or NotSupportedException or System.ComponentModel.Win32Exception)
         {
-            ShowProblem(e.Message);
+            ShowProblem(Infrastructure.Problems.Describe(e));
         }
         finally
         {

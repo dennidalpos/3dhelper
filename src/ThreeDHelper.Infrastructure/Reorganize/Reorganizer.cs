@@ -39,7 +39,7 @@ public sealed class Reorganizer(AppPaths paths)
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                failures.Add($"{item.Project.RelativePath}: {e.Message}");
+                failures.Add($"{item.Project.RelativePath}: {Problems.Describe(e)}");
                 failures.AddRange(journal.RollbackTo(mark));
             }
         }

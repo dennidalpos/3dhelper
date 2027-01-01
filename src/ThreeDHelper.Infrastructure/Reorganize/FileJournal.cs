@@ -188,7 +188,7 @@ public sealed class FileJournal : IDisposable
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                problems.Add($"{entry.Path}: {e.Message}");
+                problems.Add($"{entry.Path}: {Problems.Describe(e)}");
             }
         return problems;
     }
