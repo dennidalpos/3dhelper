@@ -9,14 +9,15 @@ App per Windows che organizza le cartelle dei progetti per stampa 3D: indicizza,
 ## Cosa fa
 
 - **Libreria:** albero con le tue categorie e quelle di Thingiverse, miniature di grandezza regolabile, ricerca per nome, autore, codice Thingiverse, note o file. Ogni card mostra anteprima, nome del file, autore, numero di modelli, categoria e codice Thingiverse. La lettura non modifica i progetti.
-- **Cartelle:** la libreria tiene una o più cartelle indipendenti, mostrate insieme. Il pulsante **Cartelle** nella barra le aggiunge, toglie o apre; un filtro mostra una cartella alla volta e con più cartelle ogni card dice da quale viene. Aggiungere una cartella la legge senza toccarla, poi propone di normalizzarla. Togliere una cartella non elimina mai i file. Le categorie si uniscono tra cartelle; rinominarne una la rinomina in ogni cartella che la contiene. Ogni cartella ha lettura, sorveglianza e riordino propri, e una cartella scollegata non blocca le altre.
+- **Cartelle:** la libreria tiene una o più cartelle indipendenti, mostrate insieme. Il pulsante **Cartelle** nella barra le aggiunge, toglie, apre o riordina, e la prima è la principale; un filtro mostra una cartella alla volta e con più cartelle ogni card dice da quale viene. Aggiungere una cartella la legge senza toccarla, poi propone di normalizzarla. Togliere una cartella non elimina mai i file. Le categorie si uniscono tra cartelle; rinominarne una la rinomina in ogni cartella che la contiene. Ogni cartella ha lettura, sorveglianza e riordino propri, e una cartella scollegata non blocca le altre: i suoi progetti restano visibili in secondo piano, in sola lettura, finché non torna.
+- **Doppioni:** un progetto presente in due cartelle ha un badge. Il confronto usa l'indirizzo di origine o, se manca, il contenuto dei modelli. **Unifica…** chiede quale copia tenere, le aggiunge solo i file mancanti e sposta l'altra nel Cestino.
 - **Scheda:** categoria e cartella di origine sono mostrate sopra i pulsanti. Contiene solo titolo, categoria, autore, codice, licenza e note. Se lasci un progetto con modifiche non salvate, l'app chiede se salvarle. **Preferito** si salva appena lo premi.
-- **Eliminazione:** **Elimina…** sposta un progetto nel Cestino, oppure lo elimina definitivamente dopo una seconda conferma esplicita. I file sciolti e le cartelle **Varie** eliminano solo i propri file, mai i progetti accanto.
+- **Eliminazione:** **Elimina…** sposta un progetto nel Cestino, oppure lo elimina definitivamente dopo una seconda conferma esplicita. Il cestino sotto il visore, il tasto Canc e **Foto e file → Elimina file…** fanno lo stesso per un solo file; il progetto resta con gli altri. I file sciolti e le cartelle **Varie** eliminano solo i propri file, mai i progetti accanto.
 - **Viewer 3D:** il tasto destro ruota, quello centrale o Maiusc+destro sposta, la rotella ingrandisce e un clic sul cubo cambia vista. Funzionano anche frecce, +, − e Home.
 - **Slicer:** l'app trova gli slicer installati e la prima volta che apri un modello chiede quale usare. Se non ce ne sono, scegli un programma o apri la pagina ufficiale di uno dei più diffusi.
 - **Varianti e foto:** modelli e foto del progetto stanno nella stessa striscia. Un clic apre il modello nel viewer 3D o la foto in grande. Anche i file di testo si aprono nell'app.
 - **Anteprime:** quattro viste per ogni STL, 3MF e OBJ, create in background.
-- **Nuovi download:** scegli le cartelle da analizzare. Quando lì o nella libreria arriva uno ZIP, un modello o una cartella di progetto, l'app propone la categoria. Importa solo dopo la tua conferma. Se il progetto c'è già, aggiunge solo i file mancanti. La prima cartella della libreria è la destinazione predefinita; con più cartelle, il dialogo di importazione la fa scegliere per ogni elemento.
+- **Nuovi download:** scegli le cartelle da analizzare. Quando lì o nella libreria arriva uno ZIP, un modello o una cartella di progetto, l'app propone la categoria. Importa solo dopo la tua conferma. Se il progetto c'è già, aggiunge solo i file mancanti. La cartella principale della libreria è la destinazione predefinita; con più cartelle, il dialogo di importazione la fa scegliere per ogni elemento.
 - **Thingiverse:** il sito si sfoglia in un browser dentro l'app. I download passano subito alla conferma della categoria. Il browser può ricordare la password e l'accesso resta finché non scegli **Disconnetti**. Il badge è un puntino: verde connesso, giallo non connesso, rosso verifica da completare, grigio non ancora noto.
 - **Riordino:** mostra dove andrà ogni file, applica solo ciò che confermi e si può annullare. Lavora su una cartella alla volta e non sposta mai file tra cartelle. Può anche proporre la categoria Thingiverse dei progetti esistenti.
 - **Nomi dei file:** **Riordina** e le nuove importazioni usano lo `snake_case` per file, progetti e categorie. Il titolo leggibile resta nella scheda. Gli OBJ con materiali, e gli script SCAD quando un progetto ne ha più di uno, conservano il nome perché possono richiamarsi tra loro.
@@ -52,7 +53,7 @@ dotnet run --project src/ThreeDHelper.App
 | `src/ThreeDHelper.App` | Interfaccia WPF (MVVM). Controlli e stili condivisi sono in `Controls`, il viewer Direct3D 11 in `Rendering` e `Views/ModelViewer` |
 | `tests/ThreeDHelper.Tests` | Test xUnit, inclusi i ViewModel per la logica dell'interfaccia |
 
-I test xUnit coprono la logica dell'interfaccia a livello di ViewModel: messaggi di stato, modifiche non salvate, preferiti, filtri, proposte dei nuovi download, gestione delle categorie, più cartelle (adozione, riordino per cartella, destinazione degli import, rimozione) ed eliminazione dei progetti. `tools/check-shutdown.ps1` e `tools/check-memory.ps1` sono prove ripetibili di chiusura e memoria via UI Automation (la chiusura anche da una scheda diversa da Libreria dopo aver aperto un modello). Vanno ancora provati a mano il rendering delle miniature, il viewer 3D, le foto, il browser di Thingiverse e le finestre piccole.
+I test xUnit coprono la logica dell'interfaccia a livello di ViewModel: messaggi di stato, modifiche non salvate, preferiti, filtri, proposte dei nuovi download, gestione delle categorie, più cartelle (adozione, riordino per cartella, ordine, destinazione degli import, rimozione, scollegamento, doppioni) ed eliminazione di progetti e file. `tools/check-shutdown.ps1` e `tools/check-memory.ps1` sono prove ripetibili di chiusura e memoria via UI Automation (la chiusura anche da una scheda diversa da Libreria dopo aver aperto un modello). Vanno ancora provati a mano il rendering delle miniature, il viewer 3D, le foto, il browser di Thingiverse e le finestre piccole.
 
 Indice, anteprime, profilo del browser e registro dei riordini stanno in `%LOCALAPPDATA%\3dhelper`; `THREEDHELPER_DATA` indica un'altra cartella, con un profilo del browser e un accesso a Thingiverse separati. I dati inseriti dall'utente stanno solo nei file `project.json`.
 
@@ -71,7 +72,7 @@ Con Inno Setup 7 installato:
 ./build/build-installer.ps1
 ```
 
-Il setup è in `artifacts\installer`, con il nome che include versione e numero build incrementale (`3dhelper-0.4.1-build.N-setup.exe`); a ogni run resta solo l'ultimo e i vecchi vengono rimossi. La versione si imposta in `Directory.Build.props`. Non è firmato: SmartScreen può mostrare un avviso.
+Il setup è in `artifacts\installer`, con il nome che include versione e numero build incrementale (`3dhelper-0.5.0-build.N-setup.exe`); a ogni run resta solo l'ultimo e i vecchi vengono rimossi. La versione si imposta in `Directory.Build.props`. Non è firmato: SmartScreen può mostrare un avviso.
 
 Si installa per il solo utente, senza diritti di amministratore. Per aggiornare, chiudi l'app e avvia il nuovo setup: impostazioni, anteprime e registro dei riordini restano, anche dopo la disinstallazione. Arrivando da una versione a cartella singola, la tua cartella diventa automaticamente la prima della libreria.
 
@@ -92,6 +93,5 @@ Dalla 0.2: gli ZIP non si estraggono più da soli e le categorie di prima restan
 - Un'importazione non si annulla dalla scheda Riordina: elimina il progetto e, se serve, recupera lo ZIP dal Cestino.
 - L'annullamento di un riordino ritrova solo i file ancora nella libreria: quelli eliminati dopo vengono segnalati.
 - La categoria proposta dipende dalle parole di nome e file, quindi può sbagliare: si corregge in Scheda, poi con Riordina.
-- Lo stesso progetto in due cartelle compare due volte: i duplicati tra cartelle non si rilevano da soli.
-- L'eliminazione lavora per progetto, non per singolo file.
-- Una cartella scollegata viene segnalata e i suoi progetti restano nascosti finché la cartella non torna.
+- I doppioni senza indirizzo di origine si riconoscono solo se tutti i modelli sono identici, e dopo la creazione delle anteprime.
+- Una cartella ricollegata si rilegge con il pulsante di aggiornamento o riavviando l'app.

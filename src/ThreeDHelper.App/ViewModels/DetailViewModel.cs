@@ -52,9 +52,10 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     private readonly bool _ready;
     private string _saved;
 
-    public DetailViewModel(string root, Project project, string? file, LibraryViewModel library, PreviewService previews, SlicerViewModel slicer, StatusViewModel status)
+    public DetailViewModel(string root, Project project, string? file, LibraryViewModel library, PreviewService previews, SlicerViewModel slicer, StatusViewModel status, bool isAvailable = true)
     {
         (_root, Project, _library, _previews, _slicer, _status) = (root, project, library, previews, slicer, status);
+        IsAvailable = isAvailable;
         var m = project.Metadata;
         Name = project.Name;
         Category = CategoryCatalog.TitleOf(project.Category);
@@ -73,6 +74,11 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     }
 
     public Project Project { get; }
+    /// <summary>Falso se la cartella è scollegata: i dati si leggono ma niente si può modificare.</summary>
+    public bool IsAvailable { get; }
+    /// <summary>Lo stesso progetto in un'altra cartella della libreria.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(DuplicateText)), NotifyCanExecuteChangedFor(nameof(UnifyCommand))] public partial Project? Duplicate { get; set; }
+    public string? DuplicateText => Duplicate is null ? null : $"Progetto {Labels.Duplicate(Duplicate)}";
     public string Folder => Path.Combine(_root, Project.RelativePath);
     /// <summary>Categoria salvata del progetto, in formato leggibile.</summary>
     public string CategoryLabel => Labels.Category(Project.Category);
@@ -105,7 +111,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     public bool IsDirty => Snapshot != _saved;
 
     /// <summary>La scheda riletta differisce solo per Preferito: ricaricarla farebbe perdere vista e modifiche al modello.</summary>
-    public bool IsSameProject(ProjectCard card) => card.Signature == ProjectCard.Sign(Project with { Metadata = Project.Metadata with { Favorite = card.Project.Metadata.Favorite } });
+    public bool IsSameProject(ProjectCard card) => card.IsAvailable == IsAvailable && card.Signature == ProjectCard.Sign(Project with { Metadata = Project.Metadata with { Favorite = card.Project.Metadata.Favorite } }, IsAvailable);
 
     [ObservableProperty] public partial string Name { get; set; }
     [ObservableProperty] public partial string Category { get; set; }
@@ -115,7 +121,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial string Notes { get; set; }
     [ObservableProperty] public partial bool Favorite { get; set; }
 
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(OpenSlicerCommand))] public partial ProjectFile? SelectedFile { get; set; }
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(OpenSlicerCommand), nameof(DeleteFileCommand))] public partial ProjectFile? SelectedFile { get; set; }
     [ObservableProperty] public partial ImageSource? Photo { get; set; }
     [ObservableProperty] public partial IReadOnlyList<PreviewTile> Tiles { get; set; } = [];
     [ObservableProperty] public partial string Dimensions { get; set; } = "";
@@ -162,10 +168,22 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     private Task SaveFavoriteAsync() => _status.RunAsync(null, async () =>
     {
         var favorite = Favorite;
+        EnsureFolder();
         await Task.Run(() => MetadataStore.Write(Folder, (MetadataStore.TryRead(Folder) ?? new ProjectMetadata()) with { Favorite = favorite }));
         await _library.RescanAsync();
         _status.Message = favorite ? "Aggiunto ai preferiti." : "Tolto dai preferiti.";
     });
+
+    /// <summary>Scrivere in una cartella scollegata la ricreerebbe vuota altrove: meglio fermarsi.</summary>
+    private void EnsureFolder()
+    {
+        if (!Directory.Exists(Folder)) throw new IOException("La cartella del progetto non è disponibile: ricollegala e riprova.");
+    }
+
+    private PreviewInfo? Cached(ProjectFile file) => _previews.FindCached(Path.Combine(Folder, file.RelativePath), file.Size, file.ModifiedUtc);
+
+    private IReadOnlyList<PreviewTile> TilesFor(string hash) =>
+        [.. Enum.GetValues<PreviewView>().Select(v => new PreviewTile(ViewLabels[(int)v], Shell.LoadImage(_previews.PathFor(hash, v), PreviewService.Size)))];
 
     private MeshEdit CurrentEdit() => new()
     {
@@ -182,6 +200,8 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
                 var (image, problem) = await Task.Run(async () =>
                 {
                     var full = Path.Combine(Folder, tile.File.RelativePath);
+                    if (!IsAvailable)
+                        return Cached(tile.File) is { Hash: { } known } ? (Shell.LoadImage(_previews.PathFor(known, PreviewView.Isometric), 256), null) : ((ImageSource?)null, "La cartella non è disponibile.");
                     if (tile.File.Kind == FileKind.Image) return Shell.LoadPhoto(full, 256) is { } photo ? (photo, null) : ((ImageSource?)null, "Immagine non leggibile.");
                     var info = await _previews.GetAsync(full, ct);
                     return (info.Hash is null ? null : Shell.LoadImage(_previews.PathFor(info.Hash, PreviewView.Isometric), 256), info.Error);
@@ -207,6 +227,14 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
             ViewerMessage = "Questo progetto non contiene modelli o foto da mostrare.";
             return;
         }
+        if (!IsAvailable)
+        {
+            // Cartella scollegata: si mostrano solo le viste già pronte.
+            var known = file.Kind == FileKind.Model ? Cached(file) : null;
+            if (known is not null) (Tiles, Dimensions) = (TilesFor(known.Hash!), Describe(known));
+            ViewerMessage = known is null ? "La cartella non è disponibile: ricollegala per vedere questo file." : null;
+            return;
+        }
         ViewerMessage = "Caricamento…";
         var path = Path.Combine(Folder, file.RelativePath);
         try
@@ -227,12 +255,12 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
                 ViewerMessage = info.Error;
                 return;
             }
-            Dimensions = $"{info.SizeX:0.##} × {info.SizeY:0.##} × {info.SizeZ:0.##} mm · {info.Triangles:N0} triangoli";
+            Dimensions = Describe(info);
             if (info.Triangles > MaxViewerTriangles)
             {
                 // Troppo pesante per il viewer: restano le quattro viste già pronte.
                 ViewerMessage = null;
-                Tiles = [.. Enum.GetValues<PreviewView>().Select(v => new PreviewTile(ViewLabels[(int)v], Shell.LoadImage(_previews.PathFor(info.Hash!, v), PreviewService.Size)))];
+                Tiles = TilesFor(info.Hash!);
                 return;
             }
             var mesh = await Task.Run(() => MeshLoader.Load(path, ct), ct);
@@ -247,6 +275,8 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
             ViewerMessage = e.Message;
         }
     }
+
+    private static string Describe(PreviewInfo info) => $"{info.SizeX:0.##} × {info.SizeY:0.##} × {info.SizeZ:0.##} mm · {info.Triangles:N0} triangoli";
 
     private async Task UpdateTransformAsync()
     {
@@ -307,11 +337,12 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     });
 
     // Salvare conferma anche un'origine dedotta, senza altre modifiche.
-    private bool CanSave => IsDirty || IsSourceGuessed;
+    private bool CanSave => IsAvailable && (IsDirty || IsSourceGuessed);
 
     [RelayCommand(CanExecute = nameof(CanSave))]
     private Task SaveAsync() => _status.RunAsync("Salvataggio…", async () =>
     {
+        EnsureFolder();
         var saved = Snapshot;
         var category = NameNormalizer.SnakePath(Category ?? "");
         var url = Address;
@@ -335,11 +366,11 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         static string? Empty(string s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
     });
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsAvailable))]
     private void OpenFolder() => Shell.OpenFolder(Folder);
 
     /// <summary>Chiede dove eliminare: Cestino (recuperabile) o disco (definitivo, con una seconda conferma).</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsAvailable))]
     private Task DeleteAsync() => _status.RunAsync(null, async () =>
     {
         var files = Labels.Count(Project.Files.Count, "file", "file");
@@ -353,6 +384,47 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         await _library.DeleteProjectAsync(Project, permanent: answer == false);
     });
 
+    private bool CanDeleteFile(ProjectFile? file) => IsAvailable && file is not null;
+
+    /// <summary>Elimina un solo modello, foto o file, con la stessa scelta e le stesse conferme del progetto intero.</summary>
+    [RelayCommand(CanExecute = nameof(CanDeleteFile))]
+    private async Task DeleteFileAsync(ProjectFile? file)
+    {
+        if (file is null) return;
+        if (Project.Files.Count == 1)
+        {
+            // Senza file non resterebbe un progetto: si elimina quello, con la sua domanda.
+            await DeleteAsync();
+            return;
+        }
+        var name = $"«{file.RelativePath}»";
+        var last = file.Kind == FileKind.Model && Models.Count == 1 ? "\nÈ l'ultimo modello: il progetto resta con gli altri file." : "";
+        var answer = MessageDialog.Ask("Eliminare il file",
+            $"{name} di «{Project.Name}».{last}\nSpostare nel Cestino, dove resta recuperabile, oppure eliminare definitivamente dal disco?",
+            "Sposta nel Cestino", "Elimina definitivamente");
+        if (answer is null) return;
+        if (answer == false && MessageDialog.Ask("Elimina definitivamente",
+            $"{name} verrà cancellato dal disco senza passare dal Cestino.\nL'operazione non può essere annullata.", "Elimina definitivamente") != true) return;
+        // La rilettura ricarica il pannello: prima si decide delle modifiche in corso.
+        if (await _library.ConfirmLeaveAsync()) await _library.DeleteFileAsync(Project, file, permanent: answer == false);
+    }
+
+    private bool CanUnify => IsAvailable && Duplicate is { } copy && _library.IsAvailable(copy);
+
+    /// <summary>Chiede quale copia tenere: l'altra va nel Cestino dopo aver aggiunto i file mancanti.</summary>
+    [RelayCommand(CanExecute = nameof(CanUnify))]
+    private async Task UnifyAsync()
+    {
+        if (Duplicate is not { } copy) return;
+        var (here, there) = (Labels.RootLabel(Project.Root), Labels.RootLabel(copy.Root));
+        if (here.Equals(there, StringComparison.OrdinalIgnoreCase)) (here, there) = (Project.Root, copy.Root);
+        var answer = MessageDialog.Ask("Unificare il progetto",
+            $"«{Project.Name}» è in due cartelle:\n{Folder} ({Project.Files.Count} file)\n{Path.Combine(copy.Root, copy.RelativePath)} ({copy.Files.Count} file)\n\nAlla copia che tieni si aggiungono solo i file mancanti. L'altra va nel Cestino. Quale vuoi tenere?",
+            $"Tieni in «{here}»", $"Tieni in «{there}»");
+        if (answer is null || !await _library.ConfirmLeaveAsync()) return;
+        await (answer == true ? _library.UnifyAsync(Project, copy) : _library.UnifyAsync(copy, Project));
+    }
+
     [RelayCommand]
     private void OpenSource()
     {
@@ -360,7 +432,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Apre foto e testi in una finestra dell'app, gli altri file con il loro programma.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsAvailable))]
     private Task OpenFileAsync(ProjectFile? file) => _status.RunAsync(null, () =>
     {
         if (file is null) return Task.CompletedTask;
@@ -370,7 +442,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         return Task.CompletedTask;
     });
 
-    private bool CanOpenSlicer => SelectedFile is { Kind: FileKind.Model };
+    private bool CanOpenSlicer => IsAvailable && SelectedFile is { Kind: FileKind.Model };
 
     [RelayCommand(CanExecute = nameof(CanOpenSlicer))]
     private Task OpenSlicerAsync() => _status.RunAsync("Apertura…", () =>

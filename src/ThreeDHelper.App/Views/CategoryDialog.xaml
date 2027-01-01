@@ -5,6 +5,12 @@
     <StackPanel Margin="16">
         <TextBlock x:Name="Hint" TextWrapping="Wrap" Margin="0,0,0,8" />
         <ComboBox x:Name="Input" IsEditable="True" MaxDropDownHeight="320" TextBoxBase.TextChanged="OnTextChanged" AutomationProperties.Name="Nome della categoria" />
+        <StackPanel x:Name="Destination" Margin="0,8,0,0" Visibility="Collapsed">
+            <TextBlock Text="Cartella in cui crearla" Style="{StaticResource Secondary}" Margin="0,0,0,2" />
+            <ComboBox x:Name="Roots" AutomationProperties.Name="Cartella in cui crearla">
+                <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Converter={StaticResource FolderLabel}}" ToolTip="{Binding Mode=OneWay}" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+        </StackPanel>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button x:Name="Confirm" Style="{DynamicResource AccentButtonStyle}" IsDefault="True" Click="OnConfirm" Margin="0,0,8,0" />
             <Button Content="Annulla" IsCancel="True" />

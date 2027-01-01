@@ -44,7 +44,13 @@ public partial class DetailView : UserControl
 
     private void OnFileKey(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && (sender as ListBox)?.SelectedItem is ProjectFile file) (DataContext as DetailViewModel)?.OpenFileCommand.Execute(file);
+        var file = (sender as ListBox)?.SelectedItem switch { ProjectFile f => f, VariantTile tile => tile.File, _ => null };
+        if (file is null || DataContext is not DetailViewModel detail) return;
+        // Nella striscia Invio non serve: il file scelto è già nel visore.
+        var command = e.Key switch { Key.Delete => detail.DeleteFileCommand, Key.Enter when sender == Files => detail.OpenFileCommand, _ => (ICommand?)null };
+        if (command?.CanExecute(file) != true) return;
+        e.Handled = true;
+        command.Execute(file);
     }
 
     private static ScrollViewer? FindScroller(DependencyObject parent)

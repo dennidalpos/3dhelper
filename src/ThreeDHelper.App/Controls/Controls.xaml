@@ -37,6 +37,15 @@
         <Setter Property="HorizontalAlignment" Value="Center" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
+    <Style x:Key="Badge" TargetType="Border">
+        <Setter Property="Background" Value="#E0262A31" />
+        <Setter Property="BorderBrush" Value="{StaticResource StateWarning}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="6,2" />
+        <Setter Property="Margin" Value="0,4,0,0" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
     <Style x:Key="PreviewSurface" TargetType="Border">
         <Setter Property="Background" Value="{StaticResource PreviewBackground}" />
         <Setter Property="CornerRadius" Value="6" />

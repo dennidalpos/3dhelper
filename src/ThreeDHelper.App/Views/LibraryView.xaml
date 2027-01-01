@@ -47,7 +47,7 @@
                 <DockPanel DockPanel.Dock="Top" Margin="4,0,4,8">
                     <c:IconButton DockPanel.Dock="Right" Glyph="&#xE72C;" Label="Rileggi la libreria" Command="{Binding RefreshCommand}" Margin="8,0,0,0" />
                     <Button DockPanel.Dock="Right" Style="{DynamicResource AccentButtonStyle}" Content="Importa…" Command="{Binding ImportFilesCommand}" Margin="8,0,0,0" ToolTip="Puoi anche trascinare ZIP, modelli o cartelle nella finestra" />
-                    <Button DockPanel.Dock="Right" Content="Cartelle" Command="{Binding ManageRootsCommand}" Margin="8,0,0,0" ToolTip="Cartelle della libreria: aggiungi, togli o apri" />
+                    <Button DockPanel.Dock="Right" Content="Cartelle" Command="{Binding ManageRootsCommand}" Margin="8,0,0,0" ToolTip="Cartelle della libreria: aggiungi, togli, apri o cambia ordine" />
                     <ComboBox DockPanel.Dock="Right" Width="150" Margin="8,0,0,0" ItemsSource="{Binding RootFilters}" DisplayMemberPath="Label" SelectedValuePath="Path" SelectedValue="{Binding RootFilter}"
                               Visibility="{Binding HasManyRoots, Converter={StaticResource BoolToVisible}}" ToolTip="Mostra i progetti di una sola cartella" AutomationProperties.Name="Cartella mostrata" />
                     <c:SearchBox Placeholder="Cerca nella libreria" Text="{Binding SearchText, Delay=200}" ToolTip="Cerca per nome, categoria, autore, codice Thingiverse, note o file" />
@@ -75,11 +75,15 @@
                             <Setter Property="ItemTemplate">
                                 <Setter.Value>
                                     <DataTemplate>
-                                        <StackPanel Width="{Binding DataContext.CardSize, RelativeSource={RelativeSource AncestorType=ListBox}}" ToolTip="{Binding FullName}">
+                                        <StackPanel Width="{Binding DataContext.CardSize, RelativeSource={RelativeSource AncestorType=ListBox}}" ToolTip="{Binding FullName}" Opacity="{Binding Opacity}">
                                             <Grid Height="{Binding DataContext.CardImageHeight, RelativeSource={RelativeSource AncestorType=ListBox}}">
                                                 <c:PreviewFrame Source="{Binding Thumbnail}" Message="{Binding PreviewMessage}" MessageDetail="{Binding Problem}" Padding="6" />
                                                 <TextBlock Text="&#xE735;" Style="{StaticResource Icon}" Foreground="Gold" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" AutomationProperties.Name="Preferito"
                                                            Visibility="{Binding Project.Metadata.Favorite, Converter={StaticResource BoolToVisible}}" />
+                                                <StackPanel VerticalAlignment="Bottom" Margin="6">
+                                                    <Border Style="{StaticResource Badge}" Visibility="{Binding IsAvailable, Converter={StaticResource AbsentToVisible}}"><TextBlock Text="Non disponibile" FontSize="11" Foreground="{StaticResource PreviewForeground}" TextTrimming="CharacterEllipsis" /></Border>
+                                                    <Border Style="{StaticResource Badge}" ToolTip="{Binding DuplicateLabel}" Visibility="{Binding DuplicateLabel, Converter={StaticResource PresentToVisible}}"><TextBlock Text="In più cartelle" FontSize="11" Foreground="{StaticResource PreviewForeground}" TextTrimming="CharacterEllipsis" /></Border>
+                                                </StackPanel>
                                             </Grid>
                                             <TextBlock Text="{Binding FileName}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="18" LineStackingStrategy="BlockLineHeight" Height="36" Margin="2,4,2,0" />
                                             <TextBlock Text="{Binding Author}" Style="{StaticResource Secondary}" Margin="2,2,2,0" />
@@ -102,7 +106,7 @@
                                     <Setter Property="ItemTemplate">
                                         <Setter.Value>
                                             <DataTemplate>
-                                                <DockPanel>
+                                                <DockPanel Opacity="{Binding Opacity}" ToolTip="{Binding FullName}">
                                                     <c:PreviewFrame Width="44" Height="38" Padding="2" Source="{Binding Thumbnail}" ToolTip="{Binding PreviewMessage}" Margin="0,0,10,0" />
                                                     <StackPanel VerticalAlignment="Center">
                                                         <DockPanel>
@@ -111,6 +115,8 @@
                                                             <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis" />
                                                         </DockPanel>
                                                         <TextBlock Style="{StaticResource Secondary}"><Run Text="{Binding Author, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Models, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding CategoryTitle, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Code, Mode=OneWay}" /></TextBlock>
+                                                        <TextBlock Text="Cartella non disponibile" FontSize="12" Foreground="{StaticResource StateWarning}" Visibility="{Binding IsAvailable, Converter={StaticResource AbsentToVisible}}" />
+                                                        <TextBlock Text="{Binding DuplicateLabel}" FontSize="12" Foreground="{StaticResource StateWarning}" Visibility="{Binding DuplicateLabel, Converter={StaticResource PresentToVisible}}" />
                                                     </StackPanel>
                                                 </DockPanel>
                                             </DataTemplate>

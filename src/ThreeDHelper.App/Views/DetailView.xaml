@@ -19,11 +19,17 @@
                 <TextBlock Text="{Binding OriginLabel, StringFormat=' · {0}'}" Style="{StaticResource Secondary}" ToolTip="{Binding Folder}"
                            Visibility="{Binding Library.HasManyRoots, Converter={StaticResource BoolToVisible}}" />
             </StackPanel>
+            <TextBlock Text="La cartella non è disponibile: i dati sono quelli dell'ultima lettura e non si possono modificare." TextWrapping="Wrap" Foreground="{StaticResource StateWarning}" Margin="0,0,0,6"
+                       Visibility="{Binding IsAvailable, Converter={StaticResource AbsentToVisible}}" />
+            <DockPanel Margin="0,0,0,6" Visibility="{Binding Duplicate, Converter={StaticResource PresentToVisible}}">
+                <Button DockPanel.Dock="Right" Content="Unifica…" Command="{Binding UnifyCommand}" Margin="8,0,0,0" ToolTip="Scegli quale copia tenere: riceve i file mancanti e l'altra va nel Cestino" />
+                <TextBlock Text="{Binding DuplicateText}" Foreground="{StaticResource StateWarning}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding DuplicateText}" />
+            </DockPanel>
             <WrapPanel>
                 <Button Style="{DynamicResource AccentButtonStyle}" Content="Apri nello slicer" Command="{Binding OpenSlicerCommand}" Margin="0,0,8,0" />
                 <Button Content="Apri cartella" Command="{Binding OpenFolderCommand}" Margin="0,0,8,0" />
                 <Button Content="Elimina…" Command="{Binding DeleteCommand}" Margin="0,0,8,0" ToolTip="Sposta nel Cestino oppure elimina definitivamente dal disco" />
-                <CheckBox Content="Preferito" IsChecked="{Binding Favorite}" MinWidth="0" VerticalAlignment="Center" ToolTip="Si salva subito" />
+                <CheckBox Content="Preferito" IsChecked="{Binding Favorite}" IsEnabled="{Binding IsAvailable}" MinWidth="0" VerticalAlignment="Center" ToolTip="Si salva subito" />
             </WrapPanel>
         </StackPanel>
         <Grid Grid.Row="1">
@@ -54,9 +60,12 @@
             </Grid>
         </Border>
         <StackPanel Grid.Row="1" Margin="0,4,0,0">
-            <TextBlock Text="{Binding Dimensions}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.Name="{Binding Dimensions}" />
+            <DockPanel>
+                <c:IconButton DockPanel.Dock="Right" Glyph="&#xE74D;" Label="Elimina il file mostrato…" Command="{Binding DeleteFileCommand}" CommandParameter="{Binding SelectedFile}" Padding="8,4" />
+                <TextBlock Text="{Binding Dimensions}" HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.Name="{Binding Dimensions}" />
+            </DockPanel>
             <ListBox x:Name="Variants" ItemsSource="{Binding Variants}" SelectedValuePath="File" SelectedValue="{Binding SelectedFile}" Margin="0,4,0,0"
-                     SelectionChanged="OnVariantSelected" PreviewMouseWheel="OnVariantsWheel" AutomationProperties.Name="Modelli e foto del progetto"
+                     SelectionChanged="OnVariantSelected" KeyDown="OnFileKey" PreviewMouseWheel="OnVariantsWheel" AutomationProperties.Name="Modelli e foto del progetto"
                      ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled"
                      Padding="0,0,0,10" VirtualizingPanel.ScrollUnit="Pixel" Visibility="{Binding HasChoice, Converter={StaticResource BoolToVisible}}">
                 <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ListBox.ItemsPanel>
@@ -107,7 +116,7 @@
                                    Visibility="{Binding IsDirty, Converter={StaticResource BoolToVisible}}" />
                     </DockPanel>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4">
-                        <StackPanel Margin="4,0,4,4">
+                        <StackPanel Margin="4,0,4,4" IsEnabled="{Binding IsAvailable}">
                             <c:Field Header="Nome"><TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" /></c:Field>
                             <c:Field Header="Categoria (usa \ per le sottocategorie)">
                                 <ComboBox IsEditable="True" ItemsSource="{Binding Categories, Mode=OneTime}" Text="{Binding Category, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Categoria" />
@@ -131,8 +140,11 @@
             </TabItem>
             <TabItem Header="{Binding OtherFilesLabel}">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="Doppio clic o Invio per aprire." Style="{StaticResource Secondary}" Margin="6,6,0,4" />
-                    <ListBox ItemsSource="{Binding OtherFiles}" DisplayMemberPath="RelativePath" MouseDoubleClick="OnFileOpen" KeyDown="OnFileKey" AutomationProperties.Name="Foto e file del progetto" />
+                    <DockPanel DockPanel.Dock="Top" Margin="6,6,0,4">
+                        <Button DockPanel.Dock="Right" Content="Elimina file…" Command="{Binding DeleteFileCommand}" CommandParameter="{Binding SelectedItem, ElementName=Files}" ToolTip="Sposta nel Cestino oppure elimina definitivamente il file scelto" />
+                        <TextBlock Text="Doppio clic o Invio per aprire." Style="{StaticResource Secondary}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <ListBox x:Name="Files" ItemsSource="{Binding OtherFiles}" DisplayMemberPath="RelativePath" MouseDoubleClick="OnFileOpen" KeyDown="OnFileKey" AutomationProperties.Name="Foto e file del progetto" />
                 </DockPanel>
             </TabItem>
             <TabItem Header="Modifica STL">

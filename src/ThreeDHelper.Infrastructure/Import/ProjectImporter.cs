@@ -27,6 +27,9 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
     public ImportResult Import(string root, string source, string? category, IReadOnlyCollection<string> existingCategories, ProjectMetadata? extra = null, CancellationToken ct = default) =>
         Import(root, source, category, existingCategories, extra, [], ct);
 
+    /// <summary>Aggiunge a <paramref name="owner"/> i file che gli mancano, presi da una cartella con lo stesso progetto. La cartella di partenza non cambia.</summary>
+    public ImportResult MergeInto(Project owner, string source, CancellationToken ct = default) => Import(owner.Root, source, null, [], null, [owner], ct, always: true);
+
     /// <summary>Vero se lo ZIP contiene almeno un STL, 3MF o OBJ. Non estrae nulla.</summary>
     public static bool HasModels(string archive)
     {
@@ -196,7 +199,8 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
 
     private void CopyFolder(string source, string staging, CancellationToken ct)
     {
-        var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.System };
+        // Una parte illeggibile ferma la copia: l'originale può finire nel Cestino solo se è stato copiato tutto.
+        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = false, AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.System };
         var count = 0;
         foreach (var file in Directory.EnumerateFiles(source, "*", options))
         {

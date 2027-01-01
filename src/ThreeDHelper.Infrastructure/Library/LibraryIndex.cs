@@ -89,6 +89,18 @@ public sealed class LibraryIndex
         return ReadPreview(command);
     }
 
+    /// <summary>Hash dei modelli già letti, per percorso. Dimensione e data dicono se il file è ancora quello.</summary>
+    public Dictionary<string, (long Size, long Modified, string Hash)> LoadHashes()
+    {
+        using var db = Open();
+        using var command = db.CreateCommand();
+        command.CommandText = "SELECT path, size, modified, hash FROM previews WHERE hash IS NOT NULL";
+        var result = new Dictionary<string, (long, long, string)>(StringComparer.OrdinalIgnoreCase);
+        using var reader = command.ExecuteReader();
+        while (reader.Read()) result[reader.GetString(0)] = (reader.GetInt64(1), reader.GetInt64(2), reader.GetString(3));
+        return result;
+    }
+
     public PreviewInfo? FindPreviewByHash(string hash)
     {
         using var db = Open();

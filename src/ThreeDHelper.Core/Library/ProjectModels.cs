@@ -25,6 +25,18 @@ public sealed partial record ProjectMetadata
     /// <summary>Codice del progetto su Thingiverse, ricavato dall'origine; null se viene da altrove.</summary>
     [JsonIgnore] public string? ThingCode => SourceUrl is { } url && ThingUrl().Match(url) is { Success: true } m ? m.Groups[1].Value : null;
 
+    /// <summary>Completa i campi vuoti con i dati di un'altra copia dello stesso progetto. Le note diverse si conservano entrambe.</summary>
+    public ProjectMetadata FillFrom(ProjectMetadata other) => this with
+    {
+        Tags = [.. Tags.Union(other.Tags, StringComparer.OrdinalIgnoreCase)],
+        Favorite = Favorite || other.Favorite,
+        SourceUrl = SourceUrl ?? other.SourceUrl,
+        SourceConfirmed = SourceUrl is null ? other.SourceConfirmed : SourceConfirmed,
+        Author = Author ?? other.Author,
+        License = License ?? other.License,
+        Notes = Notes is null || Notes == other.Notes ? other.Notes : other.Notes is null ? Notes : $"{Notes}\n\n{other.Notes}",
+    };
+
     public static string ThingAddress(string code) => $"https://www.thingiverse.com/thing:{code}";
 }
 

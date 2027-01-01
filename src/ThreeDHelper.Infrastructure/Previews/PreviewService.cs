@@ -19,6 +19,10 @@ public sealed class PreviewService(AppPaths paths, LibraryIndex index)
 
     public string PathFor(string hash, PreviewView view) => Path.Combine(paths.Previews, hash[..2], $"{hash}-{view}-{PreviewRenderer.Version}.png");
 
+    /// <summary>Anteprima già pronta di un file che ora può non essere raggiungibile. Non legge il file e non crea nulla.</summary>
+    public PreviewInfo? FindCached(string file, long size, DateTime modifiedUtc) =>
+        index.FindPreview(file, size, modifiedUtc) is { Hash: { } hash } info && HasImages(hash) ? info : null;
+
     public async Task<PreviewInfo> GetAsync(string file, CancellationToken ct = default)
     {
         var info = new FileInfo(file);
