@@ -71,3 +71,7 @@ Si installa per il solo utente, senza diritti di amministratore. Per aggiornare,
 - Ricerca e download da Thingiverse non funzionano ancora con il servizio reale: il controllo anti-bot del sito blocca le richieste dell'app prima di esaminare il token. Nel frattempo si usano la ricerca nel browser e l'import degli ZIP.
 - STEP, F3D, SCAD e G-code sono elencati senza anteprima.
 - Dagli archivi si importano solo gli ZIP, non RAR o 7z.
+- Uno ZIP contenuto in un altro ZIP non viene estratto: resta tra i file del progetto, in `source`.
+- L'estrazione automatica non si annulla dalla scheda Riordina: elimina il progetto e, se serve, recupera lo ZIP dal Cestino.
+- L'annullamento di un riordino ritrova solo i file ancora nella libreria: quelli eliminati dopo vengono segnalati.
+- La categoria automatica dipende dalle parole di nome, tag e file, quindi può sbagliare: si corregge nella scheda Progetto, poi con Riordina.
