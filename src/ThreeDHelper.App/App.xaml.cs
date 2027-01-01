@@ -41,6 +41,7 @@ public partial class App : Application
             .AddSingleton<MainViewModel>()
             .AddSingleton<MainWindow>()
             .BuildServiceProvider();
+        _services.GetRequiredService<PreviewService>().CleanupTempFiles();
         MainWindow = _services.GetRequiredService<MainWindow>();
         MainWindow.Show();
     }

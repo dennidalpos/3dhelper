@@ -82,12 +82,28 @@ public sealed class PreviewService(AppPaths paths, LibraryIndex index)
             {
                 var target = PathFor(hash, view);
                 var temp = $"{target}.{Guid.NewGuid():N}.tmp";
-                using (var output = File.Create(temp)) PngWriter.Write(output, PreviewRenderer.Render(mesh, view, Size, ct), Size, Size);
-                File.Move(temp, target, overwrite: true);
+                try
+                {
+                    using (var output = File.Create(temp)) PngWriter.Write(output, PreviewRenderer.Render(mesh, view, Size, ct), Size, Size);
+                    File.Move(temp, target, overwrite: true);
+                }
+                catch
+                {
+                    try { File.Delete(temp); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                    throw;
+                }
             });
         }
         var size = mesh.Bounds.Size;
         return new PreviewInfo(hash, mesh.TriangleCount, size.X, size.Y, size.Z, null);
+    }
+
+    /// <summary>Elimina i .tmp lasciati nella cache da render interrotti o da versioni precedenti.</summary>
+    public void CleanupTempFiles()
+    {
+        if (!Directory.Exists(paths.Previews)) return;
+        foreach (var file in Directory.EnumerateFiles(paths.Previews, "*.tmp", SearchOption.AllDirectories))
+            try { File.Delete(file); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     private bool HasImages(string hash) => Views.All(v => File.Exists(PathFor(hash, v)));

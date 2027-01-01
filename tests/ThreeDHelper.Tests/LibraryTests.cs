@@ -1,3 +1,5 @@
+using System.Numerics;
+using ThreeDHelper.Core.Geometry;
 using ThreeDHelper.Core.Library;
 using ThreeDHelper.Infrastructure.Library;
 using ThreeDHelper.Infrastructure.Previews;
@@ -234,6 +236,45 @@ public class LibraryTests
         var written = File.GetLastWriteTimeUtc(image);
         await service.GetAsync(good);
         Assert.Equal(written, File.GetLastWriteTimeUtc(image));
+    }
+
+    [Fact]
+    public async Task Cancelled_preview_leaves_no_temp_files()
+    {
+        using var temp = new TempFolder();
+        // Abbastanza triangoli perché il render duri tanto da osservare il .tmp prima di annullare.
+        var box = Shapes.Box(10, 20, 30);
+        const int boxes = 30_000;
+        var vertices = new Vector3[box.Vertices.Length * boxes];
+        for (var i = 0; i < boxes; i++)
+            for (var j = 0; j < box.Vertices.Length; j++)
+                vertices[i * box.Vertices.Length + j] = box.Vertices[j] + new Vector3(i % 200 * 40, i / 200 * 40, 0);
+        var file = Path.Combine(temp.Library, "big.stl");
+        File.WriteAllBytes(file, Shapes.BinaryStl(new Mesh(vertices)));
+
+        var service = new PreviewService(temp.Paths, new LibraryIndex(temp.Paths));
+        using var cts = new CancellationTokenSource();
+        var task = service.GetAsync(file, cts.Token);
+        var previews = temp.Paths.Previews;
+        while (!task.IsCompleted && (!Directory.Exists(previews) || !Directory.EnumerateFiles(previews, "*.tmp", SearchOption.AllDirectories).Any()))
+            await Task.Delay(10);
+        cts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+        Assert.Empty(Directory.EnumerateFiles(previews, "*.tmp", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public void Old_preview_temp_files_are_removed_at_startup()
+    {
+        using var temp = new TempFolder();
+        var dir = Directory.CreateDirectory(Path.Combine(temp.Paths.Previews, "ab"));
+        var leftover = Path.Combine(dir.FullName, "abc-Isometric-1.png.0123456789abcdef0123456789abcdef.tmp");
+        File.WriteAllText(leftover, "x");
+        var keep = Path.Combine(dir.FullName, "abc-Isometric-2.png");
+        File.WriteAllText(keep, "y");
+        new PreviewService(temp.Paths, new LibraryIndex(temp.Paths)).CleanupTempFiles();
+        Assert.False(File.Exists(leftover));
+        Assert.True(File.Exists(keep));
     }
 
     [Fact]
