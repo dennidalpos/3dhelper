@@ -48,9 +48,9 @@ dotnet run --project src/ThreeDHelper.App
 | `src/ThreeDHelper.Core` | Formati 3D, renderer, regole per nomi e categorie. Nessuna dipendenza esterna |
 | `src/ThreeDHelper.Infrastructure` | Lettura della libreria, indice SQLite, import, riordino, Thingiverse |
 | `src/ThreeDHelper.App` | Interfaccia WPF (MVVM). Controlli e stili condivisi sono in `Controls`, il viewer Direct3D 11 in `Rendering` e `Views/ModelViewer` |
-| `tests/ThreeDHelper.Tests` | Test xUnit |
+| `tests/ThreeDHelper.Tests` | Test xUnit, inclusi i ViewModel per la logica dell'interfaccia |
 
-I test xUnit non coprono l'interfaccia: miniature, viewer 3D, messaggi di stato e chiusura dell'app vanno provati a mano, anche chiudendo da una scheda diversa da Libreria dopo aver aperto un modello. Lo stesso vale per conferma dei nuovi download, gestione delle categorie, foto, browser di Thingiverse, modifiche non salvate e finestre piccole.
+I test xUnit coprono la logica dell'interfaccia a livello di ViewModel: messaggi di stato, modifiche non salvate, preferiti, filtri, proposte dei nuovi download e gestione delle categorie. `tools/check-shutdown.ps1` e `tools/check-memory.ps1` sono prove ripetibili di chiusura e memoria via UI Automation (la chiusura anche da una scheda diversa da Libreria dopo aver aperto un modello). Vanno ancora provati a mano il rendering delle miniature, il viewer 3D, le foto, il browser di Thingiverse e le finestre piccole.
 
 Indice, anteprime, profilo del browser e registro dei riordini stanno in `%LOCALAPPDATA%\3dhelper`; `THREEDHELPER_DATA` indica un'altra cartella, con un profilo del browser e un accesso a Thingiverse separati. I dati inseriti dall'utente stanno solo nei file `project.json`.
 

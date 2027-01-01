@@ -80,9 +80,11 @@ With Inno Setup 7 installed, `./tools/build-installer.ps1` creates the setup in 
 | `src/ThreeDHelper.Core` | 3D formats, renderer, name and category rules. No external dependencies |
 | `src/ThreeDHelper.Infrastructure` | Library scanning, SQLite index, import, reorganization, Thingiverse |
 | `src/ThreeDHelper.App` | WPF interface (MVVM). Shared controls and styles are in `Controls`, the Direct3D 11 viewer in `Rendering` and `Views/ModelViewer` |
-| `tests/ThreeDHelper.Tests` | xUnit tests; they do not cover the interface |
+| `tests/ThreeDHelper.Tests` | xUnit tests, including view-model tests for the interface logic |
 
 Set `THREEDHELPER_DATA` to keep the app data in another folder while testing. That folder has its own browser profile, so the Thingiverse sign-in is separate too.
+
+View-model tests cover status messages, unsaved edits, favorites, filters, new-file proposals and categories. `tools/check-shutdown.ps1` and `tools/check-memory.ps1` are repeatable UI Automation checks for app shutdown and memory. Rendering, the 3D viewer, photos and the Thingiverse browser are still checked by hand.
 
 ## Known limits
 
