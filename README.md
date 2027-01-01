@@ -88,7 +88,7 @@ With Inno Setup 7 installed, `./build/build-installer.ps1` creates the setup in 
 
 Set `THREEDHELPER_DATA` to keep the app data in another folder while testing. That folder has its own browser profile, so the Thingiverse sign-in is separate too.
 
-View-model tests cover status messages, unsaved edits, favorites, filters, new-file proposals, categories, multiple folders (adoption, per-folder reorganization, order, import destination, removal, disconnection, duplicates) and deletion of projects and files. `tools/check-shutdown.ps1` and `tools/check-memory.ps1` are repeatable UI Automation checks for app shutdown and memory. Rendering, the 3D viewer, photos and the Thingiverse browser are still checked by hand.
+View-model tests cover status messages, unsaved edits, favorites, filters, new-file proposals, categories, multiple folders (adoption, per-folder reorganization, order, import destination, removal, disconnection, duplicates), unify and import with their undo, and deletion of projects and files. View tests cover the Delete key, keyboard splitters and accessible names. GitHub Actions builds and runs every test on each push to `main` and on each pull request. `tools/check-shutdown.ps1` and `tools/check-memory.ps1` are repeatable UI Automation checks for app shutdown and memory. Rendering, the 3D viewer, photos and the Thingiverse browser are still checked by hand.
 
 ## Known limits
 
@@ -97,11 +97,12 @@ View-model tests cover status messages, unsaved edits, favorites, filters, new-f
 - The app can't read passwords saved in Chrome, Edge or other browsers: sign in to Thingiverse once in the built-in browser.
 - Tags saved by earlier versions are kept and still searchable, but can't be edited in the app.
 - Only ZIP archives are imported, not RAR or 7z. ZIPs inside a ZIP are opened one level deep.
-- **Annulla importazione…** is available for 30 days, as long as the original is still in the Recycle Bin (if it was moved there) and the project hasn't been moved. It doesn't work on drives without a Recycle Bin. A project folder that was already in the library is only moved by the import: undo that from **Riordina**.
+- **Annulla importazione…** is available for 30 days, as long as the original is still in the Recycle Bin (if it was moved there) and the project hasn't been moved. It doesn't work on drives without a Recycle Bin. A project folder that was already in the library is only moved by the import: undo that from **Riordina**. A file downloaded in the Thingiverse tab has no original to bring back: the project goes to the Recycle Bin.
 - Undoing a reorganization only finds files that are still in the library.
 - The proposed category can be wrong: correct it in the project's **Scheda** tab, then use **Riordina**.
 - Duplicates without a source address are recognized only after the previews have been created. An incomplete copy is reported only if all its models, at least two, are also in the other copy.
 - **Annulla unificazione…** is available for 30 days, as long as the copies are still in the Recycle Bin and the project hasn't been moved. Copies on USB sticks and network folders, which usually have no Recycle Bin, can be kept but not removed by **Unifica…**.
+- On those same drives, **Elimina… → Sposta nel Cestino** and moving the originals after an import can delete for good: Windows decides whether to warn you.
 
 ## License
 
