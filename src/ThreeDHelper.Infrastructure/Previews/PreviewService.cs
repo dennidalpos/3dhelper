@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using ThreeDHelper.Core.Geometry;
 using ThreeDHelper.Infrastructure.Library;
@@ -16,6 +18,8 @@ public sealed class PreviewService(AppPaths paths, LibraryIndex index)
     private const int Slots = 2;
     private readonly SemaphoreSlim _slots = new(Slots);
     private readonly SemaphoreSlim _acquire = new(1);
+    // Due file uguali hanno le stesse immagini: le disegna uno solo, l'altro aspetta e le trova pronte.
+    private readonly ConcurrentDictionary<string, Lock> _drawing = new();
 
     public string PathFor(string hash, PreviewView view) => Path.Combine(paths.Previews, hash[..2], $"{hash}-{view}-{PreviewRenderer.Version}.png");
 
@@ -79,9 +83,19 @@ public sealed class PreviewService(AppPaths paths, LibraryIndex index)
         // Stesso contenuto già visto altrove, per esempio prima di un riordino.
         if (HasImages(hash) && index.FindPreviewByHash(hash) is { } known) return known;
         var mesh = MeshLoader.Load(file, ct);
-        if (!HasImages(hash))
+        lock (_drawing.GetOrAdd(hash, _ => new Lock()))
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(PathFor(hash, default))!);
+            if (!HasImages(hash)) Draw(mesh, hash, ct);
+        }
+        var size = mesh.Bounds.Size;
+        return new PreviewInfo(hash, mesh.TriangleCount, size.X, size.Y, size.Z, null);
+    }
+
+    private void Draw(Mesh mesh, string hash, CancellationToken ct)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(PathFor(hash, default))!);
+        try
+        {
             Parallel.ForEach(Views, new ParallelOptions { CancellationToken = ct }, view =>
             {
                 var target = PathFor(hash, view);
@@ -98,8 +112,12 @@ public sealed class PreviewService(AppPaths paths, LibraryIndex index)
                 }
             });
         }
-        var size = mesh.Bounds.Size;
-        return new PreviewInfo(hash, mesh.TriangleCount, size.X, size.Y, size.Z, null);
+        catch (AggregateException e)
+        {
+            // Parallel raggruppa gli errori: chi chiama riconosce solo quello vero, per esempio il disco pieno.
+            ct.ThrowIfCancellationRequested();
+            ExceptionDispatchInfo.Throw(e.InnerExceptions[0]);
+        }
     }
 
     /// <summary>Elimina i .tmp lasciati nella cache da render interrotti o da versioni precedenti.</summary>

@@ -251,4 +251,21 @@ public class UsabilityTests
         Assert.True(Directory.Exists(Path.Combine(app.Temp.Library, @"Casa Mia\Uno Due")));
         Assert.False(app.Status.CanStop);
     });
+
+    [Fact]
+    public async Task Identical_models_get_their_preview_at_the_same_time()
+    {
+        using var temp = new TempFolder();
+        var index = new ThreeDHelper.Infrastructure.Library.LibraryIndex(temp.Paths);
+        var previews = new ThreeDHelper.Infrastructure.Previews.PreviewService(temp.Paths, index);
+        for (var i = 0; i < 15; i++)
+        {
+            // Contenuto nuovo a ogni giro, uguale nei due file: la cache non deve rispondere al posto del disegno.
+            var model = Shapes.BinaryStl(Shapes.Box(10 + i, 20, 30));
+            var files = new[] { "a", "b" }.Select(n => Path.Combine(temp.Library, $"{n}{i}.stl")).ToList();
+            foreach (var file in files) File.WriteAllBytes(file, model);
+            var results = await Task.WhenAll(files.Select(f => previews.GetAsync(f, TestContext.Current.CancellationToken)));
+            Assert.All(results, r => Assert.Null(r.Error));
+        }
+    }
 }

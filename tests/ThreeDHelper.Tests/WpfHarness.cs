@@ -129,6 +129,6 @@ internal sealed class AppHarness : IDisposable
         // Le anteprime in corso possono tenere un file aperto per un istante dopo la cancellazione.
         for (var i = 0; ; i++)
             try { Temp.Dispose(); break; }
-            catch (IOException) when (i < 40) { Thread.Sleep(50); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException && i < 40) { Thread.Sleep(50); }
     }
 }
