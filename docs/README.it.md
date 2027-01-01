@@ -25,6 +25,7 @@ Queste novità sono in `main` e usciranno con la 0.4.0. L'immagine in alto le mo
 - Se cambi progetto, chiudi l'app o avvii un riordino con modifiche non salvate, l'app chiede se salvarle.
 - **Preferito** si salva appena lo premi. Per gli altri dati del progetto serve ancora **Salva dati**.
 - Nelle finestre piccole il modulo del progetto resta visibile sotto il viewer 3D. Il divisore tra i due si trascina per ripartire lo spazio.
+- Il viewer 3D è nuovo: i modelli grandi si aprono prima e usano molta meno memoria. Il tasto destro ruota, quello centrale o Maiusc+destro sposta, la rotella ingrandisce e un clic sul cubo cambia vista. Funzionano anche frecce, +, − e Home.
 - Ricerca senza risultati, libreria vuota e azioni non disponibili sono più chiare.
 
 Le categorie di Thingiverse, in italiano e su due livelli, sono in `CategoryCatalog.cs`; le regole che le scelgono sono in `CategorySuggester.cs`. La scelta usa nome e tag, poi i nomi dei modelli. Le categorie personali restano.
@@ -52,10 +53,10 @@ dotnet run --project src/ThreeDHelper.App
 |---|---|
 | `src/ThreeDHelper.Core` | Formati 3D, renderer, regole per nomi e categorie. Nessuna dipendenza esterna |
 | `src/ThreeDHelper.Infrastructure` | Lettura della libreria, indice SQLite, import, riordino, Thingiverse |
-| `src/ThreeDHelper.App` | Interfaccia WPF (MVVM). Controlli e stili condivisi sono in `Controls` |
+| `src/ThreeDHelper.App` | Interfaccia WPF (MVVM). Controlli e stili condivisi sono in `Controls`, il viewer Direct3D 11 in `Rendering` e `Views/ModelViewer` |
 | `tests/ThreeDHelper.Tests` | Test xUnit |
 
-I test xUnit non coprono l'interfaccia: miniature, messaggi di stato e chiusura dell'app vanno provati a mano, anche chiudendo da una scheda diversa da Libreria dopo aver aperto un modello. Lo stesso vale per conferma dei nuovi download, gestione delle categorie, foto, browser di Thingiverse, modifiche non salvate e finestre piccole.
+I test xUnit non coprono l'interfaccia: miniature, viewer 3D, messaggi di stato e chiusura dell'app vanno provati a mano, anche chiudendo da una scheda diversa da Libreria dopo aver aperto un modello. Lo stesso vale per conferma dei nuovi download, gestione delle categorie, foto, browser di Thingiverse, modifiche non salvate e finestre piccole.
 
 Indice, anteprime, profilo del browser e registro dei riordini stanno in `%LOCALAPPDATA%\3dhelper`; `THREEDHELPER_DATA` indica un'altra cartella, con un profilo del browser e un accesso a Thingiverse separati. I dati inseriti dall'utente stanno solo nei file `project.json`.
 

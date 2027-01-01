@@ -45,6 +45,7 @@ These changes are in `main` and will be released as 0.4.0. The picture above alr
 - If you leave a project, close the app or start a reorganization with unsaved edits, the app asks whether to save them.
 - **Preferito** (favorite) is saved as soon as you click it. The other project fields still need **Salva dati**.
 - In small windows the project form stays visible below the 3D viewer. Drag the handle between them to share the space.
+- The 3D viewer is new: large models open faster and use much less memory. Right-drag rotates, middle-drag or Shift+right-drag pans, the wheel zooms, and a click on the cube changes the view. Arrow keys, + and − and Home work too.
 - Empty searches, an empty library and disabled actions are easier to understand.
 
 ## Getting started
@@ -84,7 +85,7 @@ With Inno Setup 7 installed, `./tools/build-installer.ps1` creates the setup in 
 |---|---|
 | `src/ThreeDHelper.Core` | 3D formats, renderer, name and category rules. No external dependencies |
 | `src/ThreeDHelper.Infrastructure` | Library scanning, SQLite index, import, reorganization, Thingiverse |
-| `src/ThreeDHelper.App` | WPF interface (MVVM). Shared controls and styles are in `Controls` |
+| `src/ThreeDHelper.App` | WPF interface (MVVM). Shared controls and styles are in `Controls`, the Direct3D 11 viewer in `Rendering` and `Views/ModelViewer` |
 | `tests/ThreeDHelper.Tests` | xUnit tests; they do not cover the interface |
 
 Set `THREEDHELPER_DATA` to keep the app data in another folder while testing. That folder has its own browser profile, so the Thingiverse sign-in is separate too.
