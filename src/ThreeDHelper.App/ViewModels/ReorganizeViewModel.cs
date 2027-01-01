@@ -1,10 +1,10 @@
 using System.Collections.ObjectModel;
-using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ThreeDHelper.Core.Library;
 using ThreeDHelper.Infrastructure.Library;
 using ThreeDHelper.Infrastructure.Reorganize;
+using ThreeDHelper.Ui.Controls;
 
 namespace ThreeDHelper.Ui.ViewModels;
 
@@ -22,9 +22,13 @@ public sealed partial class ReorganizeViewModel(LibraryViewModel library, Reorga
 {
     public ObservableCollection<PlanRow> Rows { get; } = [];
     [ObservableProperty] public partial PlanRow? SelectedRow { get; set; }
+    [ObservableProperty] public partial string EmptyTitle { get; set; } = "Metti in ordine la libreria";
     [ObservableProperty] public partial string Hint { get; set; } = "Calcola le proposte: finché non confermi, nessun file viene toccato.";
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ApplyCommand))] public partial bool HasRows { get; set; }
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(SelectAllCommand), nameof(SelectNoneCommand))] public partial bool HasRows { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ApplyLabel)), NotifyCanExecuteChangedFor(nameof(ApplyCommand))] public partial int SelectedCount { get; set; }
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(UndoCommand))] public partial bool CanUndo { get; set; }
+
+    public string ApplyLabel => SelectedCount == 0 ? "Riordina…" : $"Riordina {Labels.Projects(SelectedCount)}…";
 
     public void UpdateUndo() => CanUndo = library.Root is { } root && reorganizer.CanUndo(root);
 
@@ -51,18 +55,29 @@ public sealed partial class ReorganizeViewModel(LibraryViewModel library, Reorga
             var paths = changed.Where(c => c.Category is not null).Select(c => c.Project.RelativePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
             return [.. ReorganizePlanner.Plan(root, [.. changed.Select(c => c.Category is null ? c.Project : c.Project with { Category = c.Category })]).Where(p => paths.Contains(p.Project.RelativePath))];
         });
-        Rows.Clear();
-        foreach (var item in plan) Rows.Add(new PlanRow(item));
-        HasRows = Rows.Count > 0;
-        Hint = HasRows ? $"{Rows.Count} progetti da sistemare. Togli la spunta a quelli da lasciare come sono." : convert is null ? "Tutti i progetti sono già in ordine." : "Nessun progetto da spostare: le altre sono categorie solo tue.";
+        SetRows(plan);
+        if (!HasRows) EmptyTitle = "Niente da riordinare";
+        Hint = HasRows ? $"{Labels.Projects(Rows.Count)} da sistemare. Togli la spunta a quelli da lasciare come sono." : convert is null ? "Tutti i progetti sono già in ordine." : "Nessun progetto da spostare: le altre sono categorie solo tue.";
         status.Message = "";
         UpdateUndo();
     });
 
-    [RelayCommand]
+    private void SetRows(IEnumerable<PlannedProject> plan)
+    {
+        Rows.Clear();
+        foreach (var item in plan)
+        {
+            var row = new PlanRow(item);
+            row.PropertyChanged += (_, _) => SelectedCount = Rows.Count(r => r.IsSelected);
+            Rows.Add(row);
+        }
+        (HasRows, SelectedCount) = (Rows.Count > 0, Rows.Count);
+    }
+
+    [RelayCommand(CanExecute = nameof(HasRows))]
     private void SelectAll() => SetAll(true);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasRows))]
     private void SelectNone() => SetAll(false);
 
     private void SetAll(bool value)
@@ -70,19 +85,21 @@ public sealed partial class ReorganizeViewModel(LibraryViewModel library, Reorga
         foreach (var row in Rows) row.IsSelected = value;
     }
 
-    [RelayCommand(CanExecute = nameof(HasRows))]
+    private bool CanApply => SelectedCount > 0;
+
+    [RelayCommand(CanExecute = nameof(CanApply))]
     private async Task ApplyAsync()
     {
         var plan = Rows.Where(r => r.IsSelected).Select(r => r.Plan).ToList();
         if (plan.Count == 0 || library.Root is not { } root) return;
-        if (MessageBox.Show($"Riordinare {plan.Count} progetti ({plan.Sum(p => p.Moves.Count)} file)?\nPotrai annullare l'operazione.", "Riordina", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        if (MessageDialog.Ask("Riordina", $"Riordinare {Labels.Projects(plan.Count)} ({plan.Sum(p => p.Moves.Count)} file)?\nPotrai annullare l'operazione.", "Riordina") != true || !await library.ConfirmLeaveAsync()) return;
         await ChangeFilesAsync("Riordino in corso…", () =>
         {
             var progress = new Progress<int>(n => { if (status.IsBusy) status.Message = $"Riordino: {n} di {plan.Count}"; });
             return Task.Run(() =>
             {
                 var result = reorganizer.Apply(root, plan, progress);
-                return ($"Riordinati {result.Completed} progetti.", result.Failures);
+                return ($"Riordino completato: {Labels.Projects(result.Completed)}.", result.Failures);
             });
         });
     }
@@ -91,7 +108,7 @@ public sealed partial class ReorganizeViewModel(LibraryViewModel library, Reorga
     private async Task UndoAsync()
     {
         if (library.Root is not { } root) return;
-        if (MessageBox.Show("Annullare l'ultimo riordino e riportare i file dov'erano?", "Riordina", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        if (MessageDialog.Ask("Annulla riordino", "Riportare i file dov'erano prima dell'ultimo riordino?", "Riporta i file") != true || !await library.ConfirmLeaveAsync()) return;
         await ChangeFilesAsync("Annullamento in corso…", () => Task.Run(() => ("Riordino annullato.", reorganizer.UndoLast(root))));
     }
 
@@ -102,11 +119,12 @@ public sealed partial class ReorganizeViewModel(LibraryViewModel library, Reorga
         await library.RunExclusiveAsync(() => status.RunAsync(message, async () => result = await action()));
         var error = result.Message.Length == 0 ? status.Message : null;
         await library.RefreshAsync();
-        Rows.Clear();
-        HasRows = false;
+        SetRows([]);
         UpdateUndo();
         Hint = error ?? result.Message;
-        status.Message = Hint;
-        if (result.Problems.Count > 0) MessageBox.Show(string.Join("\n", result.Problems.Take(15)), "Elementi non completati", MessageBoxButton.OK, MessageBoxImage.Warning);
+        EmptyTitle = error is null ? "Fatto" : "Operazione non riuscita";
+        if (error is null) status.Message = Hint;
+        else status.ShowProblem(error);
+        if (result.Problems.Count > 0) MessageDialog.ShowProblems("Elementi non completati", result.Problems);
     }
 }

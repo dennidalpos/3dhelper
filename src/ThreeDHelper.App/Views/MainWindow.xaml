@@ -10,13 +10,18 @@
                 <ProgressBar Width="120" IsIndeterminate="{Binding Status.IsBusy}" Visibility="{Binding Status.IsBusy, Converter={StaticResource BoolToVisible}}" AutomationProperties.Name="Operazione in corso" />
             </StatusBarItem>
             <StatusBarItem DockPanel.Dock="Right"><TextBlock Text="{Binding Status.PreviewProgress}" /></StatusBarItem>
-            <StatusBarItem><TextBlock Text="{Binding Status.Message}" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" /></StatusBarItem>
+            <StatusBarItem>
+                <DockPanel>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" Foreground="{StaticResource StateWarning}" Margin="0,0,8,0" AutomationProperties.Name="Problema" Visibility="{Binding Status.IsProblem, Converter={StaticResource BoolToVisible}}" />
+                    <TextBlock Text="{Binding Status.Message}" ToolTip="{Binding Status.Message}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                </DockPanel>
+            </StatusBarItem>
         </StatusBar>
         <Border DockPanel.Dock="Top" Margin="8,4,8,4" Padding="12,8" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource {x:Static SystemColors.AccentColorBrushKey}}"
                 Visibility="{Binding Library.HasPending, Converter={StaticResource BoolToVisible}}">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Content="Conferma" Command="{Binding Library.ConfirmPendingCommand}" Margin="8,0,0,0" Visibility="{Binding Library.HasOnePending, Converter={StaticResource BoolToVisible}}" ToolTip="Importa nella categoria proposta" />
+                    <Button Style="{DynamicResource AccentButtonStyle}" Content="Importa" Command="{Binding Library.ConfirmPendingCommand}" Margin="8,0,0,0" Visibility="{Binding Library.HasOnePending, Converter={StaticResource BoolToVisible}}" ToolTip="Importa nella categoria proposta" />
                     <Button Content="Rivedi…" Command="{Binding Library.ReviewPendingCommand}" Margin="8,0,0,0" ToolTip="Controlla o cambia la categoria prima di importare" />
                     <Button Content="Ignora" Command="{Binding Library.IgnorePendingCommand}" Margin="8,0,0,0" ToolTip="Non proporre più questi elementi. I file restano dove sono." />
                 </StackPanel>
@@ -37,9 +42,9 @@
                         <Style TargetType="Ellipse">
                             <Setter Property="Fill" Value="Gray" />
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding Online.Session}" Value="SignedIn"><Setter Property="Fill" Value="#FF2EA043" /></DataTrigger>
-                                <DataTrigger Binding="{Binding Online.Session}" Value="SignedOut"><Setter Property="Fill" Value="#FFD29922" /></DataTrigger>
-                                <DataTrigger Binding="{Binding Online.Session}" Value="Check"><Setter Property="Fill" Value="#FFDA3633" /></DataTrigger>
+                                <DataTrigger Binding="{Binding Online.Session}" Value="SignedIn"><Setter Property="Fill" Value="{StaticResource StateGood}" /></DataTrigger>
+                                <DataTrigger Binding="{Binding Online.Session}" Value="SignedOut"><Setter Property="Fill" Value="{StaticResource StateWarning}" /></DataTrigger>
+                                <DataTrigger Binding="{Binding Online.Session}" Value="Check"><Setter Property="Fill" Value="{StaticResource StateProblem}" /></DataTrigger>
                             </Style.Triggers>
                         </Style>
                     </Ellipse.Style>

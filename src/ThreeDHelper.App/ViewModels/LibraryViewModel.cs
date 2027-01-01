@@ -15,6 +15,7 @@ using ThreeDHelper.Infrastructure.Import;
 using ThreeDHelper.Infrastructure.Library;
 using ThreeDHelper.Infrastructure.Previews;
 using ThreeDHelper.Infrastructure.Reorganize;
+using ThreeDHelper.Ui.Controls;
 
 namespace ThreeDHelper.Ui.ViewModels;
 
@@ -23,13 +24,16 @@ public sealed partial class ProjectCard(Project project, string signature) : Obs
     public Project Project { get; } = project;
     public string Signature { get; } = signature;
     public int ModelCount { get; } = project.Models.Count();
-    public string Author => string.IsNullOrWhiteSpace(Project.Metadata.Author) ? "Autore sconosciuto" : $"di {Project.Metadata.Author}";
-    public string Subtitle => $"{(Project.Category.Length > 0 ? Project.Category.Replace("\\", " › ") : "Senza categoria")} · {(ModelCount == 1 ? "1 modello" : $"{ModelCount} modelli")}";
+    public string Author => Labels.Author(Project.Metadata.Author);
+    public string Subtitle => $"{Labels.Category(Project.Category)} · {Labels.Models(ModelCount)}";
     public string FullName => $"{Project.Name}, {Author}";
     /// <summary>Larghezza in pixel con cui è stata letta l'anteprima.</summary>
     public int ThumbnailWidth { get; set; }
     [ObservableProperty] public partial ImageSource? Thumbnail { get; set; }
-    [ObservableProperty] public partial string? Problem { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PreviewMessage))] public partial string? Problem { get; set; }
+    public string? PreviewMessage => Problem is not null ? "Anteprima non disponibile" : ModelCount == 0 ? "Nessun modello" : null;
+
+    public static string Sign(Project project) => JsonSerializer.Serialize(project);
 }
 
 public enum NodeKind { All, Favorites, Section, Category, Project }
@@ -115,7 +119,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     public bool HasPending => Pending.Count > 0;
     public bool HasOnePending => Pending.Count == 1;
     public string PendingLabel => Pending.Count == 1
-        ? $"Nuovo progetto: «{Pending[0].Name}»{(Pending[0].Author.Length > 0 ? $" di {Pending[0].Author}" : "")}. Categoria proposta: {Pending[0].Category.Replace("\\", " › ")}"
+        ? $"Nuovo progetto: «{Pending[0].Name}»{(Pending[0].Author.Length > 0 ? $" di {Pending[0].Author}" : "")}. Categoria proposta: {Labels.Category(Pending[0].Category)}"
         : $"{Pending.Count} nuovi progetti trovati, ognuno con la sua categoria proposta.";
 
     public double CardSize
@@ -171,6 +175,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial bool ShowAsList { get; set; }
     [ObservableProperty] public partial ProjectCard? SelectedCard { get; set; }
     [ObservableProperty] public partial DetailViewModel? Detail { get; set; }
+    public bool HasTags => TagList.Count > 1;
+    [ObservableProperty] public partial bool IsFilteredEmpty { get; set; }
+    [ObservableProperty] public partial bool IsLibraryEmpty { get; set; }
     [ObservableProperty] public partial string Summary { get; set; } = "";
 
     /// <summary>Categorie in uso, cartelle create dall'utente e struttura di Thingiverse.</summary>
@@ -188,13 +195,14 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         if (Root is { } root)
         {
             if (Directory.Exists(root)) await OpenRootAsync(root);
-            else _status.Message = $"La cartella di lavoro non è disponibile: {root}";
+            else _status.ShowProblem($"La cartella di lavoro non è disponibile: {root}");
         }
     }
 
     [RelayCommand]
     private async Task ChooseRootAsync()
     {
+        if (!await ConfirmLeaveAsync()) return;
         var dialog = new OpenFolderDialog { Title = "Scegli la cartella di lavoro dei progetti", InitialDirectory = Root ?? "" };
         if (dialog.ShowDialog() != true) return;
         var root = dialog.FolderName;
@@ -212,6 +220,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         CloseDetail();
         Cards.Clear();
         _node = null;
+        _isScanned = false;
         (_archives, _folders) = ([], []);
         Pending.Clear();
         PendingChanged();
@@ -236,6 +245,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public Task RefreshAsync() => ScanAsync(announce: true);
 
+    /// <summary>Rilegge la libreria senza messaggi.</summary>
+    public Task RescanAsync() => ScanAsync(announce: false);
+
     /// <summary>La riscansione avviata dalla sorveglianza non annuncia nulla, così non copre l'esito di altre operazioni.</summary>
     private async Task ScanAsync(bool announce)
     {
@@ -246,7 +258,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             await _scanGate.WaitAsync(ct);
             try
             {
-                var progress = new Progress<int>(n => { if (announce && _status.IsBusy) _status.Message = $"Lettura della cartella di lavoro: {n} progetti…"; });
+                var progress = new Progress<int>(n => { if (announce && _status.IsBusy) _status.Message = $"Lettura della cartella di lavoro: {Labels.Projects(n)}…"; });
                 var (scan, cards) = await Task.Run(() =>
                 {
                     var result = LibraryScanner.Scan(root, progress, ct);
@@ -254,8 +266,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
                     return (result, result.Projects.Select(ToCard).ToList());
                 }, ct);
                 (_archives, _folders) = (scan.Archives, scan.Folders);
+                _isScanned = true;
                 Show(cards);
-                if (announce) _status.Message = scan.Unreadable.Count == 0 ? $"{scan.Projects.Count} progetti." : $"{scan.Projects.Count} progetti. {scan.Unreadable.Count} cartelle non leggibili.";
+                if (announce) _status.Message = scan.Unreadable.Count == 0 ? "Libreria aggiornata." : $"Libreria aggiornata. {Labels.Count(scan.Unreadable.Count, "cartella non leggibile", "cartelle non leggibili")}.";
             }
             finally
             {
@@ -349,7 +362,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         }
     }
 
-    private static string NoteFor(SourceInfo info) => info.Existing is { } project ? $"Già presente: aggiunge i file mancanti a «{project.Name}»" : info.Models == 1 ? "1 modello" : $"{info.Models} modelli";
+    private static string NoteFor(SourceInfo info) => info.Existing is { } project ? $"Già presente: aggiunge i file mancanti a «{project.Name}»" : Labels.Models(info.Models);
 
     private static ImportProposal ToProposal(Found f) => new()
     {
@@ -414,6 +427,8 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private async Task ApplyAsync(IReadOnlyList<ImportProposal> items, bool recycle)
     {
         if (Root is not { } root || items.Count == 0) return;
+        // Un progetto già nella libreria cambia cartella: il pannello aperto potrebbe essere il suo.
+        if (items.Any(i => i.InLibrary is not null) && !await ConfirmLeaveAsync()) return;
         var done = new List<string>();
         var failures = new List<string>();
         StopPreviews();
@@ -433,9 +448,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             }
         }));
         await RefreshAsync();
-        var summary = done.Count switch { 0 => "", 1 => $"Importato: {done[0]}. ", _ => $"Importati {done.Count} progetti. " };
+        var summary = done.Count switch { 0 => "", 1 => $"Importato: {done[0]}. ", _ => $"Importati {Labels.Projects(done.Count)}. " };
         _status.Message = failures.Count == 0 ? summary.Trim() : $"{summary}Non riusciti: {failures.Count}.";
-        if (failures.Count > 0) MessageBox.Show(string.Join("\n", failures.Take(15)), "Importazione", MessageBoxButton.OK, MessageBoxImage.Warning);
+        if (failures.Count > 0) MessageDialog.ShowProblems("Elementi non importati", failures);
     }
 
     private string ApplyOne(string root, ImportProposal item, bool recycle)
@@ -489,7 +504,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         }
     }
 
-    private static ProjectCard ToCard(Project project) => new(project, JsonSerializer.Serialize(project));
+    private static ProjectCard ToCard(Project project) => new(project, ProjectCard.Sign(project));
 
     private void Show(List<ProjectCard> fresh)
     {
@@ -505,7 +520,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             Cards.Clear();
             foreach (var card in next) Cards.Add(card);
             var target = selected is null ? null : Cards.FirstOrDefault(c => c.Project.RelativePath.Equals(selected, StringComparison.OrdinalIgnoreCase));
-            _updating = target is not null && (ReferenceEquals(target, previous) || Detail is { IsDirty: true });
+            _updating = target is not null && (ReferenceEquals(target, previous) || Detail is { IsDirty: true } || Detail?.IsSameProject(target) == true);
             SelectedCard = target;
             _updating = false;
             if (target is null && selected is not null) CloseDetail();
@@ -516,6 +531,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         TagList.Add(AllTags);
         foreach (var t in Cards.SelectMany(c => c.Project.Metadata.Tags).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase)) TagList.Add(t);
         SelectedTag = TagList.Contains(tag) ? tag : AllTags;
+        OnPropertyChanged(nameof(HasTags));
         OnPropertyChanged(nameof(Categories));
         ApplyFilter();
     }
@@ -600,7 +616,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     {
         if (Root is not { } root) return;
         var start = _node is { Kind: NodeKind.Category, Path.Length: > 0 } ? _node.Path + "\\" : "";
-        var dialog = new Views.CategoryDialog("Nuova categoria", "Scegli una categoria di Thingiverse o scrivine una tua. Usa \\ per le sottocategorie.", start, Categories) { Owner = Application.Current.MainWindow };
+        var dialog = new Views.CategoryDialog("Nuova categoria", "Scegli una categoria di Thingiverse o scrivine una tua. Usa \\ per le sottocategorie.", "Crea", start, Categories) { Owner = Application.Current.MainWindow };
         if (dialog.ShowDialog() != true) return;
         var name = dialog.Category; // si legge qui: la modifica gira su un altro thread
         await ChangeCategoriesAsync(() => $"Categoria creata: {CategoryFolders.Create(root, name)}.");
@@ -612,9 +628,10 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private async Task RenameCategoryAsync()
     {
         if (Root is not { } root || _node is not { } node) return;
-        var dialog = new Views.CategoryDialog("Rinomina categoria", $"Nuovo nome per «{node.Path}». I progetti al suo interno si spostano con la cartella.", node.Path, Categories) { Owner = Application.Current.MainWindow };
+        var dialog = new Views.CategoryDialog("Rinomina categoria", $"Nuovo nome per «{node.Path}». I progetti al suo interno si spostano con la cartella.", "Rinomina", node.Path, Categories) { Owner = Application.Current.MainWindow };
         if (dialog.ShowDialog() != true) return;
         var name = dialog.Category;
+        if (!await ConfirmLeaveAsync()) return;
         StopPreviews();
         await ChangeCategoriesAsync(() => $"Categoria rinominata: {CategoryFolders.Rename(root, node.Path, name, LibraryScanner.Scan(root).Projects)}.");
     }
@@ -664,7 +681,29 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private void ApplyFilter()
     {
         View.Refresh();
-        Summary = $"{View.Cast<object>().Count()} di {Cards.Count} progetti";
+        var count = View.Cast<object>().Count();
+        Summary = count == Cards.Count ? Labels.Projects(count) : $"{count} di {Labels.Projects(Cards.Count)}";
+        (IsFilteredEmpty, IsLibraryEmpty) = (count == 0 && Cards.Count > 0, Cards.Count == 0 && _isScanned);
+        // Il filtro azzera la selezione: quando la scheda aperta torna visibile si riseleziona.
+        if (SelectedCard is null && Detail is { } open && FindCard(open.Project.RelativePath) is { } card && Matches(card)) Select(card);
+    }
+
+    private ProjectCard? FindCard(string path) => Cards.FirstOrDefault(c => c.Project.RelativePath.Equals(path, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Cambia la selezione senza aprire il progetto.</summary>
+    private void Select(ProjectCard? card)
+    {
+        var old = _updating;
+        _updating = true;
+        SelectedCard = card;
+        _updating = old;
+    }
+
+    [RelayCommand]
+    private void ClearFilters()
+    {
+        (SearchText, SelectedTag) = ("", AllTags);
+        if (Tree.Count > 0) Tree[0].IsSelected = true;
     }
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();
@@ -673,13 +712,55 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         if (value is not null) ApplyFilter();
     }
 
-    private bool _updating;
+    private bool _updating, _asking, _isScanned;
 
     partial void OnSelectedCardChanged(ProjectCard? value)
     {
-        if (_updating) return;
+        if (_updating || _asking) return;
         // Il filtro può togliere la scheda dalla vista: il dettaglio aperto resta visibile.
         if (value is null && Detail is not null && Cards.Any(c => c.Project.RelativePath == Detail.Project.RelativePath)) return;
+        if (value is not null && Detail is { IsDirty: true } edited)
+        {
+            // La domanda arriva a selezione conclusa: un dialogo dentro il clic bloccherebbe la lista.
+            var path = value.Project.RelativePath;
+            if (!path.Equals(edited.Project.RelativePath, StringComparison.OrdinalIgnoreCase)) _ui.Post(_ => _ = LeaveForAsync(path), null);
+            return;
+        }
+        OpenDetail(value);
+    }
+
+    private async Task LeaveForAsync(string path)
+    {
+        if (await ConfirmLeaveAsync())
+        {
+            if (FindCard(path) is not { } next) return;
+            Select(next);
+            OpenDetail(next);
+        }
+        else if (Detail is { } open) Select(FindCard(open.Project.RelativePath));
+    }
+
+    /// <summary>Chiede cosa fare delle modifiche non salvate. Falso se l'utente annulla o il salvataggio non riesce.</summary>
+    public async Task<bool> ConfirmLeaveAsync()
+    {
+        if (Detail is not { IsDirty: true } detail) return true;
+        if (_asking) return false;
+        bool? answer;
+        _asking = true;
+        try { answer = MessageDialog.Ask("Modifiche non salvate", $"Salvare le modifiche a «{detail.Project.Name}»?", "Salva", "Non salvare"); }
+        finally { _asking = false; }
+        if (answer is null) return false;
+        if (answer == false)
+        {
+            OpenDetail(FindCard(detail.Project.RelativePath));
+            return true;
+        }
+        await detail.SaveCommand.ExecuteAsync(null);
+        return !detail.IsDirty;
+    }
+
+    private void OpenDetail(ProjectCard? value)
+    {
         var file = Detail is { } d && d.Project.RelativePath == value?.Project.RelativePath ? d.SelectedFile?.RelativePath : null;
         Detail?.Dispose();
         Detail = value is null || Root is null ? null : new DetailViewModel(Root, value.Project, file, this, _previews, _settings, _status);

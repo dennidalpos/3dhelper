@@ -1,38 +1,50 @@
 <UserControl x:Class="ThreeDHelper.Ui.Views.ReorganizeView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <DockPanel Margin="12">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:ThreeDHelper.Ui.Controls">
+    <UserControl.Resources>
+        <Style x:Key="Cell" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="4,0" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
+        </Style>
+    </UserControl.Resources>
+    <DockPanel Margin="8">
         <StackPanel DockPanel.Dock="Top">
             <WrapPanel>
                 <Button Content="Calcola proposte" Command="{Binding ComputeCommand}" Margin="0,0,8,4" />
                 <Button Content="Proponi categorie Thingiverse" Command="{Binding ComputeSiteCommand}" Margin="0,0,24,4" ToolTip="Propone la categoria equivalente a quelle di prima. Natale, Placche elettriche e le altre solo tue non cambiano." />
                 <Button Content="Seleziona tutti" Command="{Binding SelectAllCommand}" Margin="0,0,8,4" />
                 <Button Content="Nessuno" Command="{Binding SelectNoneCommand}" Margin="0,0,8,4" />
-                <Button Content="Applica ai selezionati…" Command="{Binding ApplyCommand}" Margin="0,0,24,4" />
+                <Button Style="{DynamicResource AccentButtonStyle}" Content="{Binding ApplyLabel}" Command="{Binding ApplyCommand}" Margin="0,0,24,4" />
                 <Button Content="Annulla ultimo riordino…" Command="{Binding UndoCommand}" Margin="0,0,8,4" />
             </WrapPanel>
-            <TextBlock Text="{Binding Hint}" Margin="0,6,0,8" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Hint}" Margin="0,6,0,8" TextWrapping="Wrap" Visibility="{Binding HasRows, Converter={StaticResource BoolToVisible}}" />
         </StackPanel>
         <GroupBox DockPanel.Dock="Bottom" Header="File del progetto selezionato" Height="210" Margin="0,8,0,0" Visibility="{Binding SelectedRow, Converter={StaticResource PresentToVisible}}">
             <DataGrid ItemsSource="{Binding SelectedRow.Plan.Moves}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" AutomationProperties.Name="Spostamenti del progetto">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Ora" Binding="{Binding From, Mode=OneTime}" Width="*" />
-                    <DataGridTextColumn Header="Dopo" Binding="{Binding To, Mode=OneTime}" Width="*" />
+                    <DataGridTextColumn Header="Ora" Binding="{Binding From, Mode=OneTime}" Width="*" ElementStyle="{StaticResource Cell}" />
+                    <DataGridTextColumn Header="Dopo" Binding="{Binding To, Mode=OneTime}" Width="*" ElementStyle="{StaticResource Cell}" />
                 </DataGrid.Columns>
             </DataGrid>
         </GroupBox>
-        <DataGrid ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column" AutomationProperties.Name="Proposte di riordino">
+        <Grid>
+        <c:EmptyState Title="{Binding EmptyTitle}" Text="{Binding Hint}" Visibility="{Binding HasRows, Converter={StaticResource AbsentToVisible}}" />
+        <DataGrid Visibility="{Binding HasRows, Converter={StaticResource BoolToVisible}}" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column" AutomationProperties.Name="Proposte di riordino">
             <DataGrid.Columns>
                 <DataGridTemplateColumn Header="" Width="44">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate><CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" MinWidth="0" AutomationProperties.Name="{Binding From}" /></DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTextColumn Header="Ora" Binding="{Binding From, Mode=OneTime}" Width="*" IsReadOnly="True" />
-                <DataGridTextColumn Header="Dopo" Binding="{Binding To, Mode=OneTime}" Width="*" IsReadOnly="True" />
-                <DataGridTextColumn Header="File" Binding="{Binding FileCount, Mode=OneTime}" Width="60" IsReadOnly="True" />
-                <DataGridTextColumn Header="Avviso" Binding="{Binding Warning, Mode=OneTime}" Width="160" IsReadOnly="True" />
+                <DataGridTextColumn Header="Ora" Binding="{Binding From, Mode=OneTime}" Width="*" IsReadOnly="True" ElementStyle="{StaticResource Cell}" />
+                <DataGridTextColumn Header="Dopo" Binding="{Binding To, Mode=OneTime}" Width="*" IsReadOnly="True" ElementStyle="{StaticResource Cell}" />
+                <DataGridTextColumn Header="File" Binding="{Binding FileCount, Mode=OneTime}" Width="60" IsReadOnly="True" ElementStyle="{StaticResource Cell}" />
+                <DataGridTextColumn Header="Avviso" Binding="{Binding Warning, Mode=OneTime}" Width="160" IsReadOnly="True" ElementStyle="{StaticResource Cell}" />
             </DataGrid.Columns>
         </DataGrid>
+        </Grid>
     </DockPanel>
 </UserControl>

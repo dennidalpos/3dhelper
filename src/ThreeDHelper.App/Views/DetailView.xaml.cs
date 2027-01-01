@@ -9,7 +9,20 @@ namespace ThreeDHelper.Ui.Views;
 
 public partial class DetailView : UserControl
 {
+    private const double CompactHeight = 620;
+
+    public static readonly DependencyProperty IsCompactProperty = DependencyProperty.Register(nameof(IsCompact), typeof(bool), typeof(DetailView));
+
     public DetailView() => InitializeComponent();
+
+    /// <summary>Nelle finestre basse le miniature si riducono, così restano visibili il visore e il modulo.</summary>
+    public bool IsCompact
+    {
+        get => (bool)GetValue(IsCompactProperty);
+        private set => SetValue(IsCompactProperty, value);
+    }
+
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e) => IsCompact = e.NewSize.Height < CompactHeight;
 
     private void OnVariantSelected(object sender, SelectionChangedEventArgs e)
     {

@@ -4,9 +4,9 @@
         Width="460" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <StackPanel Margin="16">
         <TextBlock x:Name="Hint" TextWrapping="Wrap" Margin="0,0,0,8" />
-        <ComboBox x:Name="Input" IsEditable="True" MaxDropDownHeight="320" AutomationProperties.Name="Nome della categoria" />
+        <ComboBox x:Name="Input" IsEditable="True" MaxDropDownHeight="320" TextBoxBase.TextChanged="OnTextChanged" AutomationProperties.Name="Nome della categoria" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-            <Button Content="Conferma" IsDefault="True" Click="OnConfirm" Margin="0,0,8,0" />
+            <Button x:Name="Confirm" Style="{DynamicResource AccentButtonStyle}" IsDefault="True" Click="OnConfirm" Margin="0,0,8,0" />
             <Button Content="Annulla" IsCancel="True" />
         </StackPanel>
     </StackPanel>

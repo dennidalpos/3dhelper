@@ -16,9 +16,9 @@
             <TextBlock x:Name="Caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         </DockPanel>
         <Grid>
-            <Border x:Name="PhotoArea" CornerRadius="6" Background="#FF262A31"><Image x:Name="Photo" StretchDirection="DownOnly" Margin="8" /></Border>
+            <Border x:Name="PhotoArea" Style="{StaticResource PreviewSurface}"><Image x:Name="Photo" StretchDirection="DownOnly" Margin="8" /></Border>
             <TextBox x:Name="Document" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" AutomationProperties.Name="Testo del file" />
-            <TextBlock x:Name="Problem" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#FFC8CCD4" />
+            <TextBlock x:Name="Problem" Style="{StaticResource OnPreview}" />
         </Grid>
     </DockPanel>
 </Window>

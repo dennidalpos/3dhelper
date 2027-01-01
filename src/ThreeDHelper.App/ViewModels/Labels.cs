@@ -1,0 +1,11 @@
+namespace ThreeDHelper.Ui.ViewModels;
+
+/// <summary>Testi ricorrenti, scritti allo stesso modo in tutte le viste.</summary>
+internal static class Labels
+{
+    public static string Count(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
+    public static string Projects(int n) => Count(n, "progetto", "progetti");
+    public static string Models(int n) => Count(n, "modello", "modelli");
+    public static string Author(string? name) => string.IsNullOrWhiteSpace(name) ? "Autore sconosciuto" : $"di {name}";
+    public static string Category(string path) => path.Length == 0 ? "Senza categoria" : path.Replace("\\", " › ");
+}

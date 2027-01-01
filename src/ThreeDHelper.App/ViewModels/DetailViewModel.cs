@@ -29,7 +29,8 @@ public sealed partial class VariantTile(ProjectFile file) : ObservableObject
     };
     public string ToolTip => File.RelativePath;
     [ObservableProperty] public partial ImageSource? Thumbnail { get; set; }
-    [ObservableProperty] public partial string? Problem { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PreviewMessage))] public partial string? Problem { get; set; }
+    public string? PreviewMessage => Problem is null ? null : "Nessuna anteprima";
 }
 
 public sealed record UnitChoice(string Label, UnitConversion Value);
@@ -48,6 +49,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     private readonly CancellationTokenSource _lifetime = new();
     private int _editVersion;
     private readonly bool _ready;
+    private string _saved;
 
     public DetailViewModel(string root, Project project, string? file, LibraryViewModel library, PreviewService previews, SettingsStore settings, StatusViewModel status)
     {
@@ -65,6 +67,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         Models = [.. project.Models];
         Photos = [.. project.Files.Where(f => f.Kind == FileKind.Image)];
         Variants = [.. Models.Concat(Photos).Select(f => new VariantTile(f))];
+        _saved = Snapshot;
         _ready = true;
         SelectedFile = Variants.FirstOrDefault(v => v.File.RelativePath == file)?.File ?? Variants.FirstOrDefault()?.File;
         _ = LoadThumbnailsAsync(_lifetime.Token);
@@ -79,9 +82,9 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     public LibraryViewModel Library => _library;
     public string VariantsLabel => string.Join(" · ", new[]
     {
-        string.IsNullOrWhiteSpace(Project.Metadata.Author) ? "Autore sconosciuto" : $"di {Project.Metadata.Author}",
-        Models.Count == 1 ? "1 modello" : $"{Models.Count} modelli",
-        Photos.Count switch { 0 => "", 1 => "1 foto", var n => $"{n} foto" },
+        Labels.Author(Project.Metadata.Author),
+        Labels.Models(Models.Count),
+        Photos.Count == 0 ? "" : $"{Photos.Count} foto",
     }.Where(t => t.Length > 0));
     public IReadOnlyList<ProjectFile> OtherFiles => [.. Project.Files.Where(f => f.Kind != FileKind.Model)];
     public string OtherFilesLabel => $"Foto e file ({OtherFiles.Count})";
@@ -92,7 +95,12 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         new("Nessuna conversione", UnitConversion.None), new("Da pollici a mm", UnitConversion.InchesToMillimeters), new("Da mm a pollici", UnitConversion.MillimetersToInches),
     ];
 
-    public bool IsDirty { get; private set; }
+    /// <summary>I campi che si salvano con il pulsante. Preferito si salva da solo.</summary>
+    private string Snapshot => string.Join('\0', Name, Category, Tags, Author, License, SourceUrl, Notes, IncludeSubfolders);
+    public bool IsDirty => Snapshot != _saved;
+
+    /// <summary>La scheda riletta differisce solo per Preferito: ricaricarla farebbe perdere vista e modifiche al modello.</summary>
+    public bool IsSameProject(ProjectCard card) => card.Signature == ProjectCard.Sign(Project with { Metadata = Project.Metadata with { Favorite = card.Project.Metadata.Favorite } });
 
     [ObservableProperty] public partial string Name { get; set; }
     [ObservableProperty] public partial string Category { get; set; }
@@ -126,8 +134,11 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         if (!_ready) return;
         switch (e.PropertyName)
         {
-            case nameof(Name) or nameof(Category) or nameof(Tags) or nameof(Author) or nameof(License) or nameof(SourceUrl) or nameof(Notes) or nameof(Favorite) or nameof(IncludeSubfolders):
-                IsDirty = true;
+            case nameof(Name) or nameof(Category) or nameof(Tags) or nameof(Author) or nameof(License) or nameof(SourceUrl) or nameof(Notes) or nameof(IncludeSubfolders):
+                DirtyChanged();
+                break;
+            case nameof(Favorite):
+                _ = SaveFavoriteAsync();
                 break;
             case nameof(RotateX) or nameof(RotateY) or nameof(RotateZ) or nameof(ScalePercent) or nameof(Unit) or nameof(Center) or nameof(DropToBed):
                 _ = UpdateTransformAsync();
@@ -137,6 +148,21 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
                 break;
         }
     }
+
+    private void DirtyChanged()
+    {
+        OnPropertyChanged(nameof(IsDirty));
+        SaveCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>Scrive solo Preferito: le altre modifiche in corso restano da salvare.</summary>
+    private Task SaveFavoriteAsync() => _status.RunAsync(null, async () =>
+    {
+        var favorite = Favorite;
+        await Task.Run(() => MetadataStore.Write(Folder, (MetadataStore.TryRead(Folder) ?? new ProjectMetadata()) with { Favorite = favorite }));
+        await _library.RescanAsync();
+        _status.Message = favorite ? "Aggiunto ai preferiti." : "Tolto dai preferiti.";
+    });
 
     private MeshEdit Edit => new()
     {
@@ -277,9 +303,13 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         _status.Message = $"Creato {Path.GetFileName(target)}. L'originale non è cambiato.";
     });
 
-    [RelayCommand]
+    // Salvare conferma anche un'origine dedotta, senza altre modifiche.
+    private bool CanSave => IsDirty || IsSourceGuessed;
+
+    [RelayCommand(CanExecute = nameof(CanSave))]
     private Task SaveAsync() => _status.RunAsync("Salvataggio…", async () =>
     {
+        var saved = Snapshot;
         var category = NameNormalizer.CleanCategory(Category ?? "");
         var url = SourceUrl.Trim();
         var metadata = Project.Metadata with
@@ -296,7 +326,8 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
             IncludeSubfolders = IncludeSubfolders,
         };
         await Task.Run(() => MetadataStore.Write(Folder, metadata));
-        IsDirty = false;
+        _saved = saved;
+        DirtyChanged();
         await _library.RefreshAsync();
         _status.Message = "Dati del progetto salvati.";
 
@@ -309,7 +340,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void OpenSource()
     {
-        if (!Shell.OpenWeb(SourceUrl)) _status.Message = "L'origine non è un indirizzo web valido.";
+        if (!Shell.OpenWeb(SourceUrl)) _status.ShowProblem("L'origine non è un indirizzo web valido.");
     }
 
     /// <summary>Apre foto e testi in una finestra dell'app, gli altri file con il loro programma.</summary>

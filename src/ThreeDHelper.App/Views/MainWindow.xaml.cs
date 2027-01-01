@@ -9,6 +9,7 @@ public partial class MainWindow : Window
     private readonly MainViewModel _model;
 
     private readonly SettingsStore _settings;
+    private bool _canClose;
 
     public MainWindow(MainViewModel model, SettingsStore settings)
     {
@@ -34,6 +35,18 @@ public partial class MainWindow : Window
 
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        if (!_canClose && _model.Library.Detail is { IsDirty: true })
+        {
+            // La domanda attende una risposta e forse un salvataggio: la finestra si chiude dopo.
+            e.Cancel = true;
+            Dispatcher.BeginInvoke(async () =>
+            {
+                if (!await _model.Library.ConfirmLeaveAsync()) return;
+                _canClose = true;
+                Close();
+            });
+            return;
+        }
         var r = RestoreBounds;
         if (r.IsEmpty) return;
         try { _settings.Update(s => s with { Window = new WindowPlace(r.Left, r.Top, r.Width, r.Height, WindowState == WindowState.Maximized) }); }

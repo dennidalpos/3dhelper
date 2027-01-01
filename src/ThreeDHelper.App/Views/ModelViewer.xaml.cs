@@ -22,6 +22,8 @@ public partial class ModelViewer : UserControl
     public ModelViewer()
     {
         InitializeComponent();
+        // In poco spazio assi e cubo coprirebbero il modello e i pulsanti delle viste.
+        SizeChanged += (_, e) => Viewport.ShowCoordinateSystem = Viewport.ShowViewCube = e.NewSize.Height >= 200;
         var effects = new DefaultEffectsManager();
         Viewport.EffectsManager = effects;
         // Chi lo crea deve rilasciarlo: altrimenti, chiudendo la finestra da un'altra scheda, il processo resta attivo.

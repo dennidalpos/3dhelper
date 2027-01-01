@@ -1,20 +1,19 @@
 <UserControl x:Class="ThreeDHelper.Ui.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:ThreeDHelper.Ui.Controls">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <WrapPanel Margin="8">
-            <Border Style="{StaticResource Card}">
+            <c:Card Header="Cartella della libreria">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource Heading}" Text="Cartella della libreria" />
-                    <TextBlock Text="{Binding Library.Root, TargetNullValue='Non ancora scelta'}" Margin="0,4,0,8" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Library.Root, TargetNullValue='Non ancora scelta'}" Margin="0,0,0,8" TextWrapping="Wrap" />
                     <Button Content="Cambia cartella…" Command="{Binding Library.ChooseRootCommand}" />
                 </StackPanel>
-            </Border>
+            </c:Card>
 
-            <Border Style="{StaticResource Card}">
+            <c:Card Header="Cartelle analizzate">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource Heading}" Text="Cartelle analizzate" />
-                    <TextBlock Margin="0,4,0,8" TextWrapping="Wrap" Text="Quando qui arriva uno ZIP, un modello o una cartella di progetto, l'app propone la categoria. Importa solo dopo la tua conferma. La libreria è sempre analizzata." />
+                    <TextBlock Margin="0,0,0,8" TextWrapping="Wrap" Text="Quando qui arriva uno ZIP, un modello o una cartella di progetto, l'app propone la categoria. Importa solo dopo la tua conferma. La libreria è sempre analizzata." />
                     <ItemsControl ItemsSource="{Binding Library.WatchedFolders}" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -29,37 +28,34 @@
                     <Button Content="Aggiungi cartella…" Command="{Binding Library.AddWatchedFolderCommand}" />
                     <CheckBox Content="Dopo la conferma sposta gli originali nel Cestino" IsChecked="{Binding Library.RecycleOriginals}" Margin="0,8,0,0" />
                 </StackPanel>
-            </Border>
+            </c:Card>
 
-            <Border Style="{StaticResource Card}">
+            <c:Card Header="Grandezza delle anteprime">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource Heading}" Text="Grandezza delle anteprime" />
-                    <TextBlock Text="{Binding Library.CardSize, StringFormat='Libreria: {0:0}', Mode=OneWay}" Style="{StaticResource Caption}" />
+                    <TextBlock Text="{Binding Library.CardSize, StringFormat='Libreria: {0:0}', Mode=OneWay}" Style="{StaticResource Secondary}" Margin="0,8,0,2" />
                     <Slider Minimum="110" Maximum="320" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding Library.CardSize, Delay=150}" AutomationProperties.Name="Grandezza anteprime della libreria" />
-                    <TextBlock Text="{Binding Library.ModelSize, StringFormat='Modelli e foto del progetto: {0:0}', Mode=OneWay}" Style="{StaticResource Caption}" />
+                    <TextBlock Text="{Binding Library.ModelSize, StringFormat='Modelli e foto del progetto: {0:0}', Mode=OneWay}" Style="{StaticResource Secondary}" Margin="0,8,0,2" />
                     <Slider Minimum="70" Maximum="200" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding Library.ModelSize, Delay=150}" AutomationProperties.Name="Grandezza anteprime del progetto" />
                     <Button Content="Ripristina" Command="{Binding ResetSizesCommand}" Margin="0,8,0,0" />
                 </StackPanel>
-            </Border>
+            </c:Card>
 
-            <Border Style="{StaticResource Card}">
+            <c:Card Header="Slicer">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource Heading}" Text="Slicer" />
-                    <TextBlock Text="{Binding SlicerText, Mode=OneWay}" Margin="0,4,0,8" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding SlicerText, Mode=OneWay}" Margin="0,0,0,8" TextWrapping="Wrap" />
                     <WrapPanel>
                         <Button Content="Scegli programma…" Command="{Binding ChooseSlicerCommand}" Margin="0,0,8,0" />
                         <Button Content="Usa il predefinito" Command="{Binding ClearSlicerCommand}" />
                     </WrapPanel>
                 </StackPanel>
-            </Border>
+            </c:Card>
 
-            <Border Style="{StaticResource Card}">
+            <c:Card Header="Informazioni">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource Heading}" Text="Informazioni" />
-                    <TextBlock Text="{Binding Version, StringFormat='3dhelper {0}', Mode=OneTime}" Margin="0,4,0,0" />
-                    <TextBlock Text="{Binding DataFolder, StringFormat='Indice, anteprime e browser: {0}', Mode=OneTime}" TextWrapping="Wrap" Opacity="0.75" />
+                    <TextBlock Text="{Binding Version, StringFormat='3dhelper {0}', Mode=OneTime}" />
+                    <TextBlock Text="{Binding DataFolder, StringFormat='Indice, anteprime e browser: {0}', Mode=OneTime}" Style="{StaticResource Secondary}" TextWrapping="Wrap" />
                 </StackPanel>
-            </Border>
+            </c:Card>
         </WrapPanel>
     </ScrollViewer>
 </UserControl>

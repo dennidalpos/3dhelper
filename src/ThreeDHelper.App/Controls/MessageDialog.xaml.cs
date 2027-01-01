@@ -1,0 +1,40 @@
+using System.Windows;
+
+namespace ThreeDHelper.Ui.Controls;
+
+/// <summary>Domande e avvisi con pulsanti che dicono cosa succede.</summary>
+public partial class MessageDialog : Window
+{
+    private bool? _answer;
+
+    private MessageDialog(string title, string message, string yes, string? no, string? cancel)
+    {
+        InitializeComponent();
+        (Title, Message.Text, Yes.Content, No.Content, Cancel.Content) = (title, message, yes, no, cancel);
+        No.Visibility = no is null ? Visibility.Collapsed : Visibility.Visible;
+        Cancel.Visibility = cancel is null ? Visibility.Collapsed : Visibility.Visible;
+        // Senza alternative Esc chiude l'avviso.
+        Yes.IsCancel = cancel is null;
+        Owner = Application.Current.MainWindow;
+        Loaded += (_, _) => Yes.Focus();
+    }
+
+    /// <returns>Vero per <paramref name="yes"/>, falso per <paramref name="no"/>, null se l'utente annulla.</returns>
+    public static bool? Ask(string title, string message, string yes, string? no = null)
+    {
+        var dialog = new MessageDialog(title, message, yes, no, "Annulla");
+        dialog.ShowDialog();
+        return dialog._answer;
+    }
+
+    public static void ShowProblems(string title, IEnumerable<string> problems) => new MessageDialog(title, string.Join("\n", problems), "Chiudi", null, null).ShowDialog();
+
+    private void OnYes(object sender, RoutedEventArgs e) => Answer(true);
+    private void OnNo(object sender, RoutedEventArgs e) => Answer(false);
+
+    private void Answer(bool value)
+    {
+        _answer = value;
+        DialogResult = true;
+    }
+}

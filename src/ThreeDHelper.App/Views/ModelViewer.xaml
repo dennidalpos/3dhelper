@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:hx="http://helix-toolkit.org/wpf/SharpDX">
     <Grid>
-    <hx:Viewport3DX x:Name="Viewport" BackgroundColor="#FF262A31" ModelUpDirection="0,0,1" ShowViewCube="True" ShowCoordinateSystem="True"
+    <hx:Viewport3DX x:Name="Viewport" BackgroundColor="{StaticResource PreviewColor}" ModelUpDirection="0,0,1" ShowViewCube="True" ShowCoordinateSystem="True"
                     ZoomExtentsWhenLoaded="False" UseDefaultGestures="True" AutomationProperties.Name="Vista 3D del modello">
         <hx:Viewport3DX.Camera>
             <hx:PerspectiveCamera x:Name="Camera" Position="100,-100,80" LookDirection="-100,100,-80" UpDirection="0,0,1" NearPlaneDistance="0.1" FarPlaneDistance="100000" />

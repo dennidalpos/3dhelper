@@ -1,24 +1,31 @@
 <UserControl x:Class="ThreeDHelper.Ui.Views.DetailView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:v="clr-namespace:ThreeDHelper.Ui.Views">
+             xmlns:c="clr-namespace:ThreeDHelper.Ui.Controls"
+             xmlns:v="clr-namespace:ThreeDHelper.Ui.Views"
+             SizeChanged="OnSizeChanged">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="1.3*" MinHeight="170" />
+            <RowDefinition Height="1.4*" MinHeight="190" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" MinHeight="170" />
+            <RowDefinition Height="*" MinHeight="130" />
         </Grid.RowDefinitions>
         <StackPanel Margin="4,0,4,8">
-            <TextBlock Style="{StaticResource Heading}" Text="{Binding Project.Name}" />
-            <TextBlock Text="{Binding VariantsLabel}" Style="{StaticResource Caption}" Margin="0,2,0,6" />
+            <TextBlock Style="{StaticResource Heading}" Text="{Binding Project.Name}" ToolTip="{Binding Project.Name}" MaxHeight="48" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding VariantsLabel}" Style="{StaticResource Secondary}" Margin="0,2,0,6" />
             <WrapPanel>
-                <Button Content="Apri nello slicer" Command="{Binding OpenSlicerCommand}" Margin="0,0,8,0" />
+                <Button Style="{DynamicResource AccentButtonStyle}" Content="Apri nello slicer" Command="{Binding OpenSlicerCommand}" Margin="0,0,8,0" />
                 <Button Content="Apri cartella" Command="{Binding OpenFolderCommand}" Margin="0,0,8,0" />
-                <CheckBox Content="Preferito" IsChecked="{Binding Favorite}" VerticalAlignment="Center" ToolTip="Ricorda di premere Salva dati" />
+                <CheckBox Content="Preferito" IsChecked="{Binding Favorite}" MinWidth="0" VerticalAlignment="Center" ToolTip="Si salva subito" />
             </WrapPanel>
         </StackPanel>
-        <Border Grid.Row="1" CornerRadius="6" Background="#FF262A31" ClipToBounds="True">
+        <Grid Grid.Row="1">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" MinHeight="80" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Border Style="{StaticResource PreviewSurface}" ClipToBounds="True">
             <Grid>
                 <v:ModelViewer Mesh="{Binding Mesh}" Matrix="{Binding Transform}" Visibility="{Binding Mesh, Converter={StaticResource PresentToVisible}}" />
                 <Button Visibility="{Binding Photo, Converter={StaticResource PresentToVisible}}" Command="{Binding OpenFileCommand}" CommandParameter="{Binding SelectedFile}" Cursor="Hand"
@@ -31,16 +38,16 @@
                         <DataTemplate>
                             <Grid>
                                 <Image Source="{Binding Image}" Margin="4" />
-                                <TextBlock Text="{Binding Label}" FontSize="11" Foreground="#FFC8CCD4" Margin="8,4" />
+                                <TextBlock Text="{Binding Label}" Style="{StaticResource OnPreview}" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8,4" />
                             </Grid>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Text="{Binding ViewerMessage}" Foreground="#FFC8CCD4" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="16"
+                <TextBlock Text="{Binding ViewerMessage}" Style="{StaticResource OnPreview}" Margin="16"
                            Visibility="{Binding ViewerMessage, Converter={StaticResource PresentToVisible}}" />
             </Grid>
         </Border>
-        <StackPanel Grid.Row="2" Margin="0,4,0,6">
+        <StackPanel Grid.Row="1" Margin="0,4,0,0">
             <TextBlock Text="{Binding Dimensions}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.Name="{Binding Dimensions}" />
             <ListBox x:Name="Variants" ItemsSource="{Binding Variants}" SelectedValuePath="File" SelectedValue="{Binding SelectedFile}" Margin="0,4,0,0"
                      SelectionChanged="OnVariantSelected" PreviewMouseWheel="OnVariantsWheel" AutomationProperties.Name="Modelli e foto del progetto"
@@ -56,59 +63,71 @@
                 </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <StackPanel Width="{Binding DataContext.Library.ModelSize, RelativeSource={RelativeSource AncestorType=ListBox}}" ToolTip="{Binding ToolTip}">
-                            <Border Height="{Binding DataContext.Library.ModelImageHeight, RelativeSource={RelativeSource AncestorType=ListBox}}" CornerRadius="5" Background="#FF262A31">
-                                <Grid>
-                                    <Image Source="{Binding Thumbnail}" Margin="3" />
-                                    <TextBlock Text="Nessuna anteprima" Foreground="#FFC8CCD4" FontSize="11" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center"
-                                               ToolTip="{Binding Problem}" Visibility="{Binding Problem, Converter={StaticResource PresentToVisible}}" />
-                                </Grid>
-                            </Border>
-                            <TextBlock Text="{Binding Name}" FontSize="11" TextTrimming="CharacterEllipsis" TextAlignment="Center" Margin="0,3,0,0" />
-                            <TextBlock Text="{Binding Group}" FontSize="11" Opacity="0.75" TextTrimming="CharacterEllipsis" TextAlignment="Center" />
+                        <StackPanel ToolTip="{Binding ToolTip}">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Setter Property="Width" Value="{Binding DataContext.Library.ModelSize, RelativeSource={RelativeSource AncestorType=ListBox}}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsCompact, RelativeSource={RelativeSource AncestorType=v:DetailView}}" Value="True"><Setter Property="Width" Value="64" /></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <c:PreviewFrame Source="{Binding Thumbnail}" Message="{Binding PreviewMessage}" MessageDetail="{Binding Problem}">
+                                <c:PreviewFrame.Style>
+                                    <Style TargetType="c:PreviewFrame" BasedOn="{StaticResource {x:Type c:PreviewFrame}}">
+                                        <Setter Property="Height" Value="{Binding DataContext.Library.ModelImageHeight, RelativeSource={RelativeSource AncestorType=ListBox}}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsCompact, RelativeSource={RelativeSource AncestorType=v:DetailView}}" Value="True"><Setter Property="Height" Value="44" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </c:PreviewFrame.Style>
+                            </c:PreviewFrame>
+                            <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis" TextAlignment="Center" Margin="0,3,0,0" />
+                            <TextBlock Text="{Binding Group}" Style="{StaticResource Secondary}" TextAlignment="Center" Visibility="{Binding Group, Converter={StaticResource PresentToVisible}}" />
                         </StackPanel>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
         </StackPanel>
+        </Grid>
+        <GridSplitter Grid.Row="2" Style="{StaticResource Splitter}" Width="Auto" Height="8" ResizeDirection="Rows" AutomationProperties.Name="Altezza del visore" />
 
         <TabControl Grid.Row="3">
             <TabItem Header="Progetto">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4">
-                    <StackPanel Margin="4">
-                        <TextBlock Text="Nome" Style="{StaticResource Caption}" />
-                        <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nome" />
-                        <TextBlock Text="Categoria (usa \ per le sottocategorie)" Style="{StaticResource Caption}" />
-                        <ComboBox IsEditable="True" ItemsSource="{Binding Categories, Mode=OneTime}" Text="{Binding Category, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Categoria" />
-                        <TextBlock Text="Tag, separati da virgole" Style="{StaticResource Caption}" />
-                        <TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Tag" />
-                        <TextBlock Text="Origine" Style="{StaticResource Caption}" />
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="Apri" Command="{Binding OpenSourceCommand}" Margin="6,0,0,0" />
-                            <TextBox Text="{Binding SourceUrl, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Origine" />
-                        </DockPanel>
-                        <TextBlock Text="Origine dedotta dal nome della cartella: salva per confermarla." FontSize="11" Opacity="0.8" TextWrapping="Wrap"
-                                   Visibility="{Binding IsSourceGuessed, Converter={StaticResource BoolToVisible}}" />
-                        <UniformGrid Columns="2">
-                            <StackPanel Margin="0,0,4,0">
-                                <TextBlock Text="Autore" Style="{StaticResource Caption}" />
-                                <TextBox Text="{Binding Author, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Autore" />
-                            </StackPanel>
-                            <StackPanel Margin="4,0,0,0">
-                                <TextBlock Text="Licenza" Style="{StaticResource Caption}" />
-                                <TextBox Text="{Binding License, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Licenza" />
-                            </StackPanel>
-                        </UniformGrid>
-                        <TextBlock Text="Note" Style="{StaticResource Caption}" />
-                        <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" AutomationProperties.Name="Note" />
-                        <CheckBox Content="Includi anche i progetti salvati nelle sottocartelle" IsChecked="{Binding IncludeSubfolders}" Margin="0,8" />
-                        <Button Content="Salva dati" Command="{Binding SaveCommand}" HorizontalAlignment="Left" />
-                    </StackPanel>
-                </ScrollViewer>
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="8,6,8,0">
+                        <Button DockPanel.Dock="Left" Content="Salva dati" Command="{Binding SaveCommand}" />
+                        <TextBlock Text="Modifiche non salvate" Style="{StaticResource Secondary}" VerticalAlignment="Center" Margin="12,0,0,0" AutomationProperties.LiveSetting="Polite"
+                                   Visibility="{Binding IsDirty, Converter={StaticResource BoolToVisible}}" />
+                    </DockPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4">
+                        <StackPanel Margin="4,0,4,4">
+                            <c:Field Header="Nome"><TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" /></c:Field>
+                            <c:Field Header="Categoria (usa \ per le sottocategorie)">
+                                <ComboBox IsEditable="True" ItemsSource="{Binding Categories, Mode=OneTime}" Text="{Binding Category, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Categoria" />
+                            </c:Field>
+                            <c:Field Header="Tag, separati da virgole"><TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" /></c:Field>
+                            <c:Field Header="Origine">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Apri" Command="{Binding OpenSourceCommand}" Margin="8,0,0,0" ToolTip="Apre la pagina nel browser" />
+                                    <TextBox Text="{Binding SourceUrl, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Origine" />
+                                </DockPanel>
+                            </c:Field>
+                            <TextBlock Text="Origine dedotta dal nome della cartella: salva per confermarla." Style="{StaticResource Secondary}" TextWrapping="Wrap"
+                                       Visibility="{Binding IsSourceGuessed, Converter={StaticResource BoolToVisible}}" />
+                            <UniformGrid Columns="2">
+                                <c:Field Header="Autore" Margin="0,8,4,0"><TextBox Text="{Binding Author, UpdateSourceTrigger=PropertyChanged}" /></c:Field>
+                                <c:Field Header="Licenza" Margin="4,8,0,0"><TextBox Text="{Binding License, UpdateSourceTrigger=PropertyChanged}" /></c:Field>
+                            </UniformGrid>
+                            <c:Field Header="Note"><TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" /></c:Field>
+                            <CheckBox Content="Includi anche i progetti salvati nelle sottocartelle" IsChecked="{Binding IncludeSubfolders}" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
             </TabItem>
             <TabItem Header="{Binding OtherFilesLabel}">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="Doppio clic o Invio per aprire." Style="{StaticResource Caption}" Margin="6,6,0,4" />
+                    <TextBlock DockPanel.Dock="Top" Text="Doppio clic o Invio per aprire." Style="{StaticResource Secondary}" Margin="6,6,0,4" />
                     <ListBox ItemsSource="{Binding OtherFiles}" DisplayMemberPath="RelativePath" MouseDoubleClick="OnFileOpen" KeyDown="OnFileKey" AutomationProperties.Name="Foto e file del progetto" />
                 </DockPanel>
             </TabItem>
@@ -116,21 +135,14 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4">
                     <StackPanel Margin="4">
                         <TextBlock Text="L'anteprima si aggiorna subito. Il file originale non cambia mai." TextWrapping="Wrap" Opacity="0.8" />
-                        <TextBlock Text="Rotazione in gradi: X, Y, Z" Style="{StaticResource Caption}" />
                         <UniformGrid Columns="3">
-                            <TextBox Text="{Binding RotateX, UpdateSourceTrigger=PropertyChanged, Delay=250}" Margin="0,0,4,0" AutomationProperties.Name="Rotazione X" />
-                            <TextBox Text="{Binding RotateY, UpdateSourceTrigger=PropertyChanged, Delay=250}" Margin="2,0" AutomationProperties.Name="Rotazione Y" />
-                            <TextBox Text="{Binding RotateZ, UpdateSourceTrigger=PropertyChanged, Delay=250}" Margin="4,0,0,0" AutomationProperties.Name="Rotazione Z" />
+                            <c:Field Header="Rotazione X (gradi)" Margin="0,8,4,0"><TextBox Text="{Binding RotateX, UpdateSourceTrigger=PropertyChanged, Delay=250}" /></c:Field>
+                            <c:Field Header="Rotazione Y (gradi)" Margin="2,8,2,0"><TextBox Text="{Binding RotateY, UpdateSourceTrigger=PropertyChanged, Delay=250}" /></c:Field>
+                            <c:Field Header="Rotazione Z (gradi)" Margin="4,8,0,0"><TextBox Text="{Binding RotateZ, UpdateSourceTrigger=PropertyChanged, Delay=250}" /></c:Field>
                         </UniformGrid>
                         <UniformGrid Columns="2">
-                            <StackPanel Margin="0,0,4,0">
-                                <TextBlock Text="Scala %" Style="{StaticResource Caption}" />
-                                <TextBox Text="{Binding ScalePercent, UpdateSourceTrigger=PropertyChanged, Delay=250}" AutomationProperties.Name="Scala percentuale" />
-                            </StackPanel>
-                            <StackPanel Margin="4,0,0,0">
-                                <TextBlock Text="Unità" Style="{StaticResource Caption}" />
-                                <ComboBox ItemsSource="{Binding Units}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Unit}" AutomationProperties.Name="Conversione unità" />
-                            </StackPanel>
+                            <c:Field Header="Scala %" Margin="0,8,4,0"><TextBox Text="{Binding ScalePercent, UpdateSourceTrigger=PropertyChanged, Delay=250}" /></c:Field>
+                            <c:Field Header="Unità" Margin="4,8,0,0"><ComboBox ItemsSource="{Binding Units}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Unit}" /></c:Field>
                         </UniformGrid>
                         <CheckBox Content="Appoggia sul piano (Z = 0)" IsChecked="{Binding DropToBed}" Margin="0,8,0,0" />
                         <CheckBox Content="Centra sull'origine (X e Y)" IsChecked="{Binding Center}" />
