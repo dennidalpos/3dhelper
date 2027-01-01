@@ -1,32 +1,64 @@
-# 3dhelper
+<h1 align="center">3dhelper</h1>
 
-App per Windows che organizza la cartella dei progetti per stampa 3D: indicizza, mostra anteprime, riordina in sicurezza e importa da ZIP o da Thingiverse.
+<p align="center">
+  <strong>Keep your 3D printing projects in order.</strong><br />
+  A Windows app that indexes a folder of STL, 3MF and OBJ files, shows previews, sorts everything by category and unpacks downloaded ZIPs on its own.
+</p>
 
-## Cosa fa
+<p align="center">
+  <img alt="Windows 10/11 x64" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D4?logo=windows&logoColor=white" />
+  <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white" />
+  <img alt="Interface in Italian" src="https://img.shields.io/badge/interface-Italian-6C3FC5" />
+  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green" />
+</p>
 
-- **Libreria:** albero delle categorie, miniature, ricerca per nome, tag, autore, note o file. La lettura non modifica i progetti.
-- **Varianti:** ogni progetto mostra i suoi modelli in una striscia di miniature che scorre con la rotella; un clic apre quello scelto nel viewer. Le sottocartelle aggiunte a un progetto già ordinato sono varianti dello stesso progetto.
-- **Anteprime:** quattro viste per ogni STL, 3MF e OBJ, create in background, e viewer 3D interattivo.
-- **Riordino:** mostra dove andrà ogni file, applica solo ciò che confermi e si può annullare.
-- **ZIP automatici:** uno ZIP con almeno un STL, 3MF o OBJ trovato nella cartella di lavoro viene estratto nella categoria adatta e poi spostato nel Cestino. Se il progetto c'è già, si aggiungono solo i file mancanti. In Impostazioni puoi disattivarlo o estenderlo ai nuovi ZIP che arrivano in Download. Gli ZIP senza modelli o danneggiati restano dove sono.
-- **Importazione manuale:** ZIP, modelli e cartelle, anche per trascinamento. Gli originali restano, salvo richiesta di spostare gli ZIP nel Cestino.
-- **Modifica STL:** rotazione, scala, pollici/mm, appoggio sul piano e centratura, sempre in una nuova copia `nome modificato.stl`.
-- **Thingiverse:** ricerca nel browser e import dello ZIP scaricato. La ricerca diretta con token personale, salvato in Gestione credenziali di Windows, è per ora bloccata dal sito (vedi [Limiti noti](#limiti-noti)).
+<p align="center">
+  <a href="https://github.com/dennidalpos/3dhelper/releases/latest"><strong>⬇ Download for Windows</strong></a>
+  ·
+  <a href="docs/README.it.md">Leggi in italiano</a>
+</p>
 
-Categorie proposte: Bagno, Bambini, Casa, Contenitori, Cucina, Elettronica, Lampade, Monete, Natale, Placche elettriche, Stampante e utensili, Vasi e Altro. La scelta usa nome e tag, poi i nomi dei modelli; uno ZIP messo nella cartella di una categoria in uso resta in quella. Le regole sono in `CategorySuggester.cs`.
+<p align="center">
+  <img src="docs/images/library.png" alt="3dhelper library with a demo project, its variants and the 3D viewer" width="900" />
+</p>
 
-Struttura di un progetto riordinato:
+---
+
+## Features
+
+- **Library:** category tree, thumbnails, and search by name, tag, author, notes or file. Browsing never changes your projects.
+- **Variants:** every model of a project appears in a strip of thumbnails that scrolls with the mouse wheel. Click one to open it in the 3D viewer.
+- **Previews:** four views of each STL, 3MF and OBJ, rendered in the background.
+- **Reorganize:** shows where every file will go, applies only what you confirm, and can be undone.
+- **Automatic ZIPs:** a ZIP with at least one STL, 3MF or OBJ found in the library is extracted into the matching category, then moved to the Recycle Bin. If the project already exists, only the missing files are added. You can turn this off, or extend it to new ZIPs in your Downloads folder.
+- **Manual import:** ZIPs, models and folders, also by drag and drop.
+- **STL edits:** rotate, scale, convert inches and millimetres, drop to the plate and center, always saved as a new copy.
+- **Thingiverse:** search in the browser and import the downloaded ZIP. Direct search is currently blocked by the site, see [Known limits](#known-limits).
+
+The interface and the category names are in Italian only. Categories come from the words in project names, tags and model file names.
+
+## Getting started
+
+1. Download the setup from the [latest release](https://github.com/dennidalpos/3dhelper/releases/latest). It includes .NET and installs for the current user, without administrator rights. It isn't code-signed, so SmartScreen may warn you: choose **More info → Run anyway**.
+2. Start 3dhelper and choose the folder that holds your projects.
+3. Open **Riordina** to review the proposed order. Nothing moves until you confirm.
+
+**Automatic extraction is on by default for the folder you choose.** If you want to keep your ZIPs where they are, turn it off in **Impostazioni**.
+
+A reorganized project looks like this:
 
 ```
-Categoria\Nome progetto\
-  files\   modelli        images\  foto
-  docs\    testi          source\  CAD e G-code
-  .3dhelper\project.json  categoria, tag, origine, autore, licenza, note
+Category\Project name\
+  files\   models         images\  photos
+  docs\    text files     source\  CAD and G-code
+  .3dhelper\project.json  category, tags, source, author, license, notes
 ```
 
-## Sviluppo
+What you type about a project lives only in its `project.json`. Index, previews and the reorganization journal are in `%LOCALAPPDATA%\3dhelper` and stay there after uninstalling.
 
-Serve l'SDK .NET 10 su Windows.
+## Build from source
+
+You need the .NET 10 SDK on Windows.
 
 ```powershell
 dotnet build 3dhelper.slnx
@@ -34,44 +66,26 @@ dotnet test 3dhelper.slnx
 dotnet run --project src/ThreeDHelper.App
 ```
 
-| Percorso | Contenuto |
+With Inno Setup 6 installed, `./tools/build-installer.ps1` creates the setup in `artifacts\installer`. The version is set in `Directory.Build.props`.
+
+| Path | Content |
 |---|---|
-| `src/ThreeDHelper.Core` | Formati 3D, renderer, regole per nomi e categorie. Nessuna dipendenza esterna |
-| `src/ThreeDHelper.Infrastructure` | Lettura della libreria, indice SQLite, import, riordino, Thingiverse |
-| `src/ThreeDHelper.App` | Interfaccia WPF (MVVM) |
-| `tests/ThreeDHelper.Tests` | Test xUnit |
+| `src/ThreeDHelper.Core` | 3D formats, renderer, name and category rules. No external dependencies |
+| `src/ThreeDHelper.Infrastructure` | Library scanning, SQLite index, import, reorganization, Thingiverse |
+| `src/ThreeDHelper.App` | WPF interface (MVVM) |
+| `tests/ThreeDHelper.Tests` | xUnit tests; they do not cover the interface |
 
-I test xUnit non coprono l'interfaccia: miniature, messaggi di stato e chiusura dell'app vanno provati a mano, anche chiudendo da una scheda diversa da Libreria dopo aver aperto un modello.
+Set `THREEDHELPER_DATA` to keep the app data in another folder while testing. A new model site is a new implementation of `IModelSource`.
 
-Un nuovo sito di modelli è una nuova implementazione di `IModelSource`.
+## Known limits
 
-Indice, anteprime e registro dei riordini stanno in `%LOCALAPPDATA%\3dhelper`; `THREEDHELPER_DATA` indica un'altra cartella. I dati inseriti dall'utente stanno solo nei file `project.json`.
+- Thingiverse search and download inside the app don't work yet: the site's anti-bot check blocks the requests before reading the token.
+- STEP, F3D, SCAD and G-code files are listed without a preview.
+- Only ZIP archives are imported, not RAR or 7z. A ZIP inside another ZIP is not extracted.
+- Automatic extraction can't be undone from **Riordina**: delete the project and, if needed, restore the ZIP from the Recycle Bin.
+- Undoing a reorganization only finds files that are still in the library.
+- The automatic category can be wrong: correct it in the project's tab, then use **Riordina**.
 
-**Prove su una libreria reale.** Riordinano tutti i file e poi annullano, quindi vanno eseguite su una cartella di cui hai una copia:
+## License
 
-```powershell
-$env:THREEDHELPER_REAL_LIBRARY = 'D:\cartella-di-prova'
-dotnet test 3dhelper.slnx --filter Category=Real
-```
-
-## Installer
-
-Con Inno Setup 6 installato:
-
-```powershell
-./tools/build-installer.ps1
-```
-
-Il setup è in `artifacts\installer`; la versione si imposta in `Directory.Build.props`. Non è firmato: SmartScreen può mostrare un avviso.
-
-Si installa per il solo utente, senza diritti di amministratore. Per aggiornare, chiudi l'app e avvia il nuovo setup: impostazioni, anteprime e registro dei riordini restano, anche dopo la disinstallazione.
-
-## Limiti noti
-
-- Ricerca e download da Thingiverse non funzionano ancora con il servizio reale: il controllo anti-bot del sito blocca le richieste dell'app prima di esaminare il token. Nel frattempo si usano la ricerca nel browser e l'import degli ZIP.
-- STEP, F3D, SCAD e G-code sono elencati senza anteprima.
-- Dagli archivi si importano solo gli ZIP, non RAR o 7z.
-- Uno ZIP contenuto in un altro ZIP non viene estratto: resta tra i file del progetto, in `source`.
-- L'estrazione automatica non si annulla dalla scheda Riordina: elimina il progetto e, se serve, recupera lo ZIP dal Cestino.
-- L'annullamento di un riordino ritrova solo i file ancora nella libreria: quelli eliminati dopo vengono segnalati.
-- La categoria automatica dipende dalle parole di nome, tag e file, quindi può sbagliare: si corregge nella scheda Progetto, poi con Riordina.
+[MIT](LICENSE). Third-party components are listed in [CREDITS.md](CREDITS.md). Bugs and ideas: see [CONTRIBUTING.md](CONTRIBUTING.md). The 3D models you organize stay under their authors' licenses.
