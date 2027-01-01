@@ -29,9 +29,10 @@
 - **Library:** category tree with your own categories and the Thingiverse ones, adjustable thumbnails, and search by name, tag, author, notes or file. Every project shows its author, so projects with the same name stay distinct.
 - **Variants and photos:** models and photos of a project share one strip. Click a model for the 3D viewer, or a photo to see it large. Text files open in the app too.
 - **Previews:** four views of each STL, 3MF and OBJ, rendered in the background.
-- **New downloads:** choose the folders to watch. When a ZIP, a model or a project folder arrives there, or in the library, the app proposes a category. Nothing is imported until you confirm.
+- **New downloads:** choose the folders to watch. When a ZIP, a model or a project folder arrives there, or in the library, the app proposes a category. Nothing is imported until you confirm. If the project already exists, only the missing files are added.
 - **Thingiverse:** browse and search the site in a built-in browser. Your downloads go straight to the category confirmation. A badge shows whether you are signed in.
 - **Reorganize:** shows where every file will go, applies only what you confirm, and can be undone. It can also propose the Thingiverse category for each existing project.
+- **Your categories:** create, rename and, when empty, remove them from the app.
 - **Manual import:** ZIPs, models and folders, also by drag and drop.
 - **STL edits:** rotate, scale, convert inches and millimetres, drop to the plate and center, always saved as a new copy.
 
@@ -44,6 +45,8 @@ The interface and the category names are in Italian only. Categories come from t
 3. Open **Riordina** to review the proposed order. Nothing moves until you confirm.
 
 To have new downloads proposed automatically, add your download folder in **Impostazioni → Cartelle analizzate**. After you confirm an import, the original goes to the Recycle Bin; you can turn this off.
+
+To update, close the app and run the new setup: your data stays. Coming from 0.2, ZIPs are no longer extracted on their own, and your earlier categories stay as personal ones until you choose **Riordina → Proponi categorie Thingiverse**. The old Thingiverse token is unused: you can delete `3dhelper/thingiverse` from Windows Credential Manager.
 
 A reorganized project looks like this:
 
@@ -75,7 +78,7 @@ With Inno Setup 6 installed, `./tools/build-installer.ps1` creates the setup in 
 | `src/ThreeDHelper.App` | WPF interface (MVVM) |
 | `tests/ThreeDHelper.Tests` | xUnit tests; they do not cover the interface |
 
-Set `THREEDHELPER_DATA` to keep the app data in another folder while testing.
+Set `THREEDHELPER_DATA` to keep the app data in another folder while testing. That folder has its own browser profile, so the Thingiverse sign-in is separate too.
 
 ## Known limits
 

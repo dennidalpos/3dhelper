@@ -46,9 +46,9 @@ dotnet run --project src/ThreeDHelper.App
 | `src/ThreeDHelper.App` | Interfaccia WPF (MVVM) |
 | `tests/ThreeDHelper.Tests` | Test xUnit |
 
-I test xUnit non coprono l'interfaccia: miniature, messaggi di stato e chiusura dell'app vanno provati a mano, anche chiudendo da una scheda diversa da Libreria dopo aver aperto un modello.
+I test xUnit non coprono l'interfaccia: miniature, messaggi di stato e chiusura dell'app vanno provati a mano, anche chiudendo da una scheda diversa da Libreria dopo aver aperto un modello. Lo stesso vale per conferma dei nuovi download, gestione delle categorie, foto e browser di Thingiverse.
 
-Indice, anteprime, profilo del browser e registro dei riordini stanno in `%LOCALAPPDATA%\3dhelper`; `THREEDHELPER_DATA` indica un'altra cartella. I dati inseriti dall'utente stanno solo nei file `project.json`.
+Indice, anteprime, profilo del browser e registro dei riordini stanno in `%LOCALAPPDATA%\3dhelper`; `THREEDHELPER_DATA` indica un'altra cartella, con un profilo del browser e un accesso a Thingiverse separati. I dati inseriti dall'utente stanno solo nei file `project.json`.
 
 **Prove su una libreria reale.** Riordinano tutti i file e poi annullano, quindi vanno eseguite su una cartella di cui hai una copia:
 
@@ -68,6 +68,8 @@ Con Inno Setup 6 installato:
 Il setup è in `artifacts\installer`; la versione si imposta in `Directory.Build.props`. Non è firmato: SmartScreen può mostrare un avviso.
 
 Si installa per il solo utente, senza diritti di amministratore. Per aggiornare, chiudi l'app e avvia il nuovo setup: impostazioni, anteprime e registro dei riordini restano, anche dopo la disinstallazione.
+
+Dalla 0.2: gli ZIP non si estraggono più da soli e le categorie di prima restano come personali, finché non scegli **Riordina → Proponi categorie Thingiverse**. Il vecchio token di Thingiverse non serve più: puoi eliminare `3dhelper/thingiverse` da Gestione credenziali di Windows.
 
 ## Licenza
 
