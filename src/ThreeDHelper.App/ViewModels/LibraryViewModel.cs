@@ -158,7 +158,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     {
         get
         {
-            var scale = Application.Current.MainWindow is { } window ? VisualTreeHelper.GetDpi(window).DpiScaleX : 1;
+            var scale = Application.Current?.MainWindow is { } window ? VisualTreeHelper.GetDpi(window).DpiScaleX : 1;
             return (int)Math.Min(PreviewService.Size, Math.Ceiling(CardSize * scale / 64) * 64);
         }
     }
@@ -423,7 +423,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         if (items.Count == 0) return;
         foreach (var item in items) item.Categories = Categories;
         var dialog = new Views.ImportDialog(items, recycle) { Owner = Application.Current.MainWindow };
-        if (dialog.ShowDialog() == true) await ApplyAsync(dialog.Selected, dialog.MoveToRecycleBin);
+        if ((Views.ImportDialog.ShowHook is { } hook ? hook(dialog) : dialog.ShowDialog()) == true) await ApplyAsync(dialog.Selected, dialog.MoveToRecycleBin);
         else PendingChanged();
     }
 
@@ -615,7 +615,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         if (Root is not { } root) return;
         var start = _node is { Kind: NodeKind.Category, Path.Length: > 0 } ? CategoryCatalog.TitleOf(_node.Path) + "\\" : "";
         var dialog = new Views.CategoryDialog("Nuova categoria", "Scegli una categoria di Thingiverse o scrivine una tua. Usa \\ per le sottocategorie.", "Crea", start, Categories) { Owner = Application.Current.MainWindow };
-        if (dialog.ShowDialog() != true) return;
+        if ((Views.CategoryDialog.ShowHook is { } hook ? hook(dialog) : dialog.ShowDialog()) != true) return;
         var name = dialog.Category; // si legge qui: la modifica gira su un altro thread
         await ChangeCategoriesAsync(() => $"Categoria creata: {Labels.Category(CategoryFolders.Create(root, name))}.");
     }
@@ -627,7 +627,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     {
         if (Root is not { } root || _node is not { } node) return;
         var dialog = new Views.CategoryDialog("Rinomina categoria", $"Nuovo nome per «{node.Label}». I progetti al suo interno si spostano con la cartella.", "Rinomina", CategoryCatalog.TitleOf(node.Path), Categories) { Owner = Application.Current.MainWindow };
-        if (dialog.ShowDialog() != true) return;
+        if ((Views.CategoryDialog.ShowHook is { } hook ? hook(dialog) : dialog.ShowDialog()) != true) return;
         var name = dialog.Category;
         if (!await ConfirmLeaveAsync()) return;
         StopPreviews();

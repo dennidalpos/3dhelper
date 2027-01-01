@@ -17,6 +17,9 @@ public partial class CategoryDialog : Window
         Loaded += (_, _) => Input.Focus();
     }
 
+    // Nei test sostituisce ShowDialog; nell'app resta null.
+    internal static Func<CategoryDialog, bool?>? ShowHook;
+
     public string Category => Input.Text;
 
     private void OnTextChanged(object sender, TextChangedEventArgs e) => UpdateConfirm();

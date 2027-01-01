@@ -20,6 +20,9 @@ public partial class ImportDialog : Window
         UpdateImport();
     }
 
+    // Nei test sostituisce ShowDialog; nell'app resta null.
+    internal static Func<ImportDialog, bool?>? ShowHook;
+
     public IReadOnlyList<ImportProposal> Selected => [.. _items.Where(i => i.IsSelected)];
     public bool MoveToRecycleBin => Recycle.IsChecked == true;
 

@@ -19,15 +19,24 @@ public partial class MessageDialog : Window
         Loaded += (_, _) => Yes.Focus();
     }
 
+    // Nei test rispondono senza finestra; nell'app restano null.
+    internal static Func<string, string, string, string?, bool?>? AskHook;
+    internal static Action<string, IEnumerable<string>>? ProblemsHook;
+
     /// <returns>Vero per <paramref name="yes"/>, falso per <paramref name="no"/>, null se l'utente annulla.</returns>
     public static bool? Ask(string title, string message, string yes, string? no = null)
     {
+        if (AskHook is { } hook) return hook(title, message, yes, no);
         var dialog = new MessageDialog(title, message, yes, no, "Annulla");
         dialog.ShowDialog();
         return dialog._answer;
     }
 
-    public static void ShowProblems(string title, IEnumerable<string> problems) => new MessageDialog(title, string.Join("\n", problems), "Chiudi", null, null).ShowDialog();
+    public static void ShowProblems(string title, IEnumerable<string> problems)
+    {
+        if (ProblemsHook is { } hook) { hook(title, problems); return; }
+        new MessageDialog(title, string.Join("\n", problems), "Chiudi", null, null).ShowDialog();
+    }
 
     private void OnYes(object sender, RoutedEventArgs e) => Answer(true);
     private void OnNo(object sender, RoutedEventArgs e) => Answer(false);
