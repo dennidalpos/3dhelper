@@ -9,13 +9,12 @@
 | [SharpDX](https://github.com/sharpdx/SharpDX) 4.2.0 | DirectX bindings used by Helix Toolkit | MIT, Copyright (c) 2010-2016 Alexandre Mutel |
 | [Cyotek.Drawing.BitmapFont](https://github.com/cyotek/Cyotek.Drawing.BitmapFont) 2.0.4 | Used by Helix Toolkit | MIT, Copyright (c) 2012-2022 Cyotek Ltd. |
 | [Community Toolkit](https://github.com/CommunityToolkit/dotnet) (Mvvm 8.4.2, Common and Diagnostics 8.3.2) | MVVM helpers | MIT, Copyright (c) .NET Foundation and Contributors |
-| [Roslyn](https://github.com/dotnet/roslyn) (Microsoft.CodeAnalysis 4.11.0) | Dependency of Helix Toolkit | MIT, Copyright (c) .NET Foundation and Contributors |
 | [Microsoft Edge WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2) 1.0.4443.33 | Thingiverse browser tab | BSD 3-Clause, Copyright (c) Microsoft Corporation |
-| [Microsoft.Data.Sqlite](https://github.com/dotnet/efcore) 10.0.16 | Library index | MIT, Copyright (c) .NET Foundation and Contributors |
-| [SQLitePCLRaw](https://github.com/ericsink/SQLitePCL.raw) 2.1.14 | SQLite bindings | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), Copyright 2014-2024 SourceGear, LLC |
-| [SQLite](https://www.sqlite.org) | Database engine | Public domain |
+| [Microsoft.Data.Sqlite](https://github.com/dotnet/efcore) 11.0.1 | Library index | MIT, Copyright (c) .NET Foundation and Contributors |
+| [SQLitePCLRaw](https://github.com/ericsink/SQLitePCL.raw) 3.0.5 | SQLite bindings | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), Copyright 2014-2026 SourceGear, LLC |
+| [SQLite](https://www.sqlite.org) 3.55.0, [build](https://www.nuget.org/packages/SQLite) by SourceGear | Database engine | Public domain |
 
-The installer is made with [Inno Setup](https://jrsoftware.org/isinfo.php). Test-only dependencies (xUnit, coverlet, Microsoft.NET.Test.Sdk) are not redistributed.
+The installer is made with [Inno Setup](https://jrsoftware.org/isinfo.php). Test-only dependencies (xUnit, Microsoft.NET.Test.Sdk) are not redistributed.
 
 3dhelper is not affiliated with Thingiverse. The models you organize with it stay under the licenses chosen by their authors.
 

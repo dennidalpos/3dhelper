@@ -7,7 +7,7 @@
 
 <p align="center">
   <img alt="Windows 10/11 x64" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D4?logo=windows&logoColor=white" />
-  <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white" />
+  <img alt=".NET 11" src="https://img.shields.io/badge/.NET-11-512BD4?logo=dotnet&logoColor=white" />
   <img alt="Interface in Italian" src="https://img.shields.io/badge/interface-Italian-6C3FC5" />
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green" />
 </p>
@@ -70,7 +70,7 @@ What you type about a project lives only in its `project.json`. Index, previews,
 
 ## Build from source
 
-You need the .NET 10 SDK on Windows.
+You need the .NET 11 SDK on Windows.
 
 ```powershell
 dotnet build 3dhelper.slnx
@@ -78,7 +78,7 @@ dotnet test 3dhelper.slnx
 dotnet run --project src/ThreeDHelper.App
 ```
 
-With Inno Setup 6 installed, `./tools/build-installer.ps1` creates the setup in `artifacts\installer`. The version is set in `Directory.Build.props`.
+With Inno Setup 7 installed, `./tools/build-installer.ps1` creates the setup in `artifacts\installer`. The version is set in `Directory.Build.props`.
 
 | Path | Content |
 |---|---|

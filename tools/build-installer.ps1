@@ -1,10 +1,10 @@
-# Pubblica l'app con il runtime .NET incluso e crea il setup con Inno Setup 6.
+# Pubblica l'app con il runtime .NET incluso e crea il setup con Inno Setup 7.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $publish = Join-Path $root 'artifacts\publish'
 $version = ([xml](Get-Content (Join-Path $root 'Directory.Build.props'))).Project.PropertyGroup.Version
-$iscc = "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" | Where-Object { Test-Path $_ } | Select-Object -First 1
-if (-not $iscc) { throw 'Inno Setup 6 non trovato.' }
+$iscc = "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe", "$env:ProgramFiles\Inno Setup 7\ISCC.exe" | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $iscc) { throw 'Inno Setup 7 non trovato.' }
 
 if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
 dotnet publish (Join-Path $root 'src\ThreeDHelper.App') -c Release -r win-x64 --self-contained -p:DebugType=none -p:SatelliteResourceLanguages=it -o $publish -v q

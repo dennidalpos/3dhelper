@@ -40,7 +40,7 @@ Categoria\Nome progetto\
 
 ## Sviluppo
 
-Serve l'SDK .NET 10 su Windows.
+Serve l'SDK .NET 11 su Windows.
 
 ```powershell
 dotnet build 3dhelper.slnx
@@ -68,7 +68,7 @@ dotnet test 3dhelper.slnx --filter Category=Real
 
 ## Installer
 
-Con Inno Setup 6 installato:
+Con Inno Setup 7 installato:
 
 ```powershell
 ./tools/build-installer.ps1
