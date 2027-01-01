@@ -26,31 +26,21 @@
 
 ## Features
 
-- **Library:** category tree with your own categories and the Thingiverse ones, adjustable thumbnails, and search by name, author, Thingiverse code, notes or file.
+- **Library:** category tree with your own categories and the Thingiverse ones, adjustable thumbnails, and search by name, author, Thingiverse code, notes or file. Each card shows the preview, file name, author, number of models and Thingiverse code.
+- **Project details:** the **Scheda** tab holds only title, category, author, code, license and notes. If you leave a project with unsaved edits, the app asks whether to save them. **Preferito** (favorite) is saved as soon as you click it.
+- **3D viewer:** right-drag rotates, middle-drag or Shift+right-drag pans, the wheel zooms, and a click on the cube changes the view. Arrow keys, + and − and Home work too.
+- **Slicer:** the app finds the installed slicers and asks which one to use the first time you open a model. If there are none, pick a program or open the official download page of a popular one.
 - **Variants and photos:** models and photos of a project share one strip. Click a model for the 3D viewer, or a photo to see it large. Text files open in the app too.
 - **Previews:** four views of each STL, 3MF and OBJ, rendered in the background.
 - **New downloads:** choose the folders to watch. When a ZIP, a model or a project folder arrives there, or in the library, the app proposes a category. Nothing is imported until you confirm. If the project already exists, only the missing files are added.
-- **Thingiverse:** browse and search the site in a built-in browser. Your downloads go straight to the category confirmation. A badge shows whether you are signed in.
+- **Thingiverse:** browse and search the site in a built-in browser. Your downloads go straight to the category confirmation. The browser can remember your password, and you stay signed in until you choose **Disconnetti**. The badge is a dot: green means signed in, yellow signed out, red a check to complete, grey not known yet.
 - **Reorganize:** shows where every file will go, applies only what you confirm, and can be undone. It can also propose the Thingiverse category for each existing project.
+- **File names:** **Riordina** and new imports use `snake_case` for files, projects and categories. The readable title stays in the project's details. OBJ files with materials, and SCAD scripts when a project has more than one, keep their names because they may refer to each other.
 - **Your categories:** create, rename and, when empty, remove them from the app.
 - **Manual import:** ZIPs, models and folders, also by drag and drop.
 - **STL edits:** rotate, scale, convert inches and millimetres, drop to the plate and center, always saved as a new copy.
 
 The interface and the category names are in Italian only. Categories come from the words in project names and model file names.
-
-### Not released yet
-
-These changes are in `main` and will be released as 0.4.0. The picture above shows the new viewer, but not yet the new cards:
-
-- If you leave a project, close the app or start a reorganization with unsaved edits, the app asks whether to save them.
-- **Preferito** (favorite) is saved as soon as you click it. The other project fields still need **Salva dati**.
-- In small windows the project form stays visible below the 3D viewer. Drag the handle between them to share the space.
-- The 3D viewer is new: large models open faster and use much less memory. Right-drag rotates, middle-drag or Shift+right-drag pans, the wheel zooms, and a click on the cube changes the view. Arrow keys, + and − and Home work too.
-- **Cards:** each project shows its preview, file name, author, number of models and Thingiverse code. Its **Scheda** holds only title, category, author, code, license and notes. Tags already saved are kept and still searchable, but no longer edited in the app.
-- **File names:** **Riordina** and new imports use `snake_case` for files, projects and categories. The readable title stays in the project's details. OBJ files with materials, and SCAD scripts when a project has more than one, keep their names because they may refer to each other.
-- **Slicer:** the app finds the installed slicers and asks which one to use the first time you open a model. If there are none, pick a program or open the official download page of a popular one.
-- **Thingiverse sign-in:** the built-in browser can remember your password, and you stay signed in until you choose **Disconnetti**. The app can't read passwords saved in Chrome, Edge or other browsers, so sign in once. The badge is now a dot: green means signed in, yellow signed out, red a check to complete, grey not known yet.
-- Empty searches, an empty library and disabled actions are easier to understand.
 
 ## Getting started
 
@@ -98,6 +88,8 @@ Set `THREEDHELPER_DATA` to keep the app data in another folder while testing. Th
 
 - The Thingiverse tab needs the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), already present on Windows 11. If the site asks you to prove you are human, you complete the check yourself: the app doesn't bypass it.
 - STEP, F3D, SCAD and G-code files are listed without a preview.
+- The app can't read passwords saved in Chrome, Edge or other browsers: sign in to Thingiverse once in the built-in browser.
+- Tags saved by earlier versions are kept and still searchable, but can't be edited in the app.
 - Only ZIP archives are imported, not RAR or 7z. A ZIP inside another ZIP is not extracted.
 - An import can't be undone from **Riordina**: delete the project and, if needed, restore the ZIP from the Recycle Bin.
 - Undoing a reorganization only finds files that are still in the library.
