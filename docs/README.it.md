@@ -23,6 +23,7 @@ App per Windows che organizza le cartelle dei progetti per stampa 3D: indicizza,
 - **Nomi dei file:** **Riordina** e le nuove importazioni usano lo `snake_case` per file, progetti e categorie. Il titolo leggibile resta nella scheda. Gli OBJ con materiali, e gli script SCAD quando un progetto ne ha più di uno, conservano il nome perché possono richiamarsi tra loro.
 - **Categorie:** quelle personali si creano, si rinominano e, se vuote, si tolgono dall'app.
 - **Importazione manuale:** ZIP, modelli e cartelle, anche per trascinamento.
+- **Annullare un'importazione:** **Annulla importazione…** nel pannello del progetto manda nel Cestino i file importati e riporta l'originale. I file modificati o aggiunti dopo restano.
 - **Modifica STL:** rotazione, scala, pollici/mm, appoggio sul piano e centratura, sempre in una nuova copia `nome_modificato.stl`.
 
 Le categorie di Thingiverse, in italiano e su due livelli, sono in `CategoryCatalog.cs`; le regole che le scelgono sono in `CategorySuggester.cs`. La scelta usa il nome e gli eventuali tag già salvati, poi i nomi dei modelli. Nel catalogo i nomi sono leggibili, le cartelle in `snake_case`. Le categorie personali restano.
@@ -89,8 +90,8 @@ Dalla 0.2: gli ZIP non si estraggono più da soli e le categorie di prima restan
 - L'app non può leggere le password salvate in Chrome, Edge o altri browser: l'accesso a Thingiverse si fa una volta nel browser dell'app.
 - I tag salvati con le versioni precedenti restano e si trovano con la ricerca, ma non si modificano dall'app.
 - Dagli archivi si importano solo gli ZIP, non RAR o 7z.
-- Uno ZIP contenuto in un altro ZIP non viene estratto: resta tra i file del progetto, in `source`.
-- Un'importazione non si annulla dalla scheda Riordina: elimina il progetto e, se serve, recupera lo ZIP dal Cestino.
+- Gli ZIP contenuti in un altro ZIP si aprono a un solo livello; lo ZIP interno resta tra i file del progetto, in `source`.
+- **Annulla importazione…** resta disponibile per 30 giorni, finché l'originale è nel Cestino (se ci è andato) e il progetto non è stato spostato. Non funziona sui dischi senza Cestino. Una cartella già nella libreria viene solo spostata: quell'importazione si annulla da **Riordina**.
 - L'annullamento di un riordino ritrova solo i file ancora nella libreria: quelli eliminati dopo vengono segnalati.
 - La categoria proposta dipende dalle parole di nome e file, quindi può sbagliare: si corregge in Scheda, poi con Riordina.
 - I doppioni senza indirizzo di origine si riconoscono solo dopo la creazione delle anteprime. Una copia incompleta è segnalata solo se tutti i suoi modelli, almeno due, sono anche nell'altra.

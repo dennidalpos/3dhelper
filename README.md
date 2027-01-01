@@ -41,6 +41,7 @@
 - **File names:** **Riordina** and new imports use `snake_case` for files, projects and categories. The readable title stays in the project's details. OBJ files with materials, and SCAD scripts when a project has more than one, keep their names because they may refer to each other.
 - **Your categories:** create, rename and, when empty, remove them from the app.
 - **Manual import:** ZIPs, models and folders, also by drag and drop.
+- **Undo an import:** **Annulla importazione…** in the project panel moves the imported files to the Recycle Bin and brings the original back. Files you changed or added later stay.
 - **STL edits:** rotate, scale, convert inches and millimetres, drop to the plate and center, always saved as a new copy.
 
 The interface and the category names are in Italian only. Categories come from the words in project names and model file names.
@@ -95,8 +96,8 @@ View-model tests cover status messages, unsaved edits, favorites, filters, new-f
 - STEP, F3D, SCAD and G-code files are listed without a preview.
 - The app can't read passwords saved in Chrome, Edge or other browsers: sign in to Thingiverse once in the built-in browser.
 - Tags saved by earlier versions are kept and still searchable, but can't be edited in the app.
-- Only ZIP archives are imported, not RAR or 7z. A ZIP inside another ZIP is not extracted.
-- An import can't be undone from **Riordina**: delete the project and, if needed, restore the ZIP from the Recycle Bin.
+- Only ZIP archives are imported, not RAR or 7z. ZIPs inside a ZIP are opened one level deep.
+- **Annulla importazione…** is available for 30 days, as long as the original is still in the Recycle Bin (if it was moved there) and the project hasn't been moved. It doesn't work on drives without a Recycle Bin. A project folder that was already in the library is only moved by the import: undo that from **Riordina**.
 - Undoing a reorganization only finds files that are still in the library.
 - The proposed category can be wrong: correct it in the project's **Scheda** tab, then use **Riordina**.
 - Duplicates without a source address are recognized only after the previews have been created. An incomplete copy is reported only if all its models, at least two, are also in the other copy.

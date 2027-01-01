@@ -83,9 +83,11 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     /// <summary>Lo stesso progetto nelle altre cartelle della libreria.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(DuplicateText)), NotifyCanExecuteChangedFor(nameof(UnifyCommand))] public partial IReadOnlyList<ProjectCopy> Copies { get; set; } = [];
     public string? DuplicateText => Copies.Count == 0 ? null : $"Progetto {Labels.Duplicate(Copies[0])}{(Copies.Count == 1 ? "" : $" e {Labels.Count(Copies.Count - 1, "altra copia", "altre copie")}")}";
-    /// <summary>L'ultima unificazione di questo progetto, se si può ancora annullare.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(UnifiedText)), NotifyCanExecuteChangedFor(nameof(UndoUnifyCommand))] public partial Unification? Unified { get; set; }
-    public string? UnifiedText => Unified is null ? null : $"Unificato il {Unified.When.ToLocalTime():d} con {Labels.Count(Unified.Recycled.Count, "altra copia", "altre copie")}";
+    /// <summary>L'ultima unificazione o importazione di questo progetto, se si può ancora annullare.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(UnifiedText), nameof(UndoLabel), nameof(UndoHint)), NotifyCanExecuteChangedFor(nameof(UndoUnifyCommand))] public partial Unification? Unified { get; set; }
+    public string UndoLabel => Unified is { IsImport: true } ? "Annulla importazione…" : "Annulla unificazione…";
+    public string UndoHint => Unified is { IsImport: true } ? "Manda nel Cestino i file importati e riporta l'originale" : "Riporta le altre copie dal Cestino e toglie i file aggiunti";
+    public string? UnifiedText => Unified is null ? null : Unified.IsImport ? $"{(Unified.Created ? "Importato" : "File aggiunti")} il {Unified.When.ToLocalTime():d}" : $"Unificato il {Unified.When.ToLocalTime():d} con {Labels.Count(Unified.Recycled.Count, "altra copia", "altre copie")}";
     public string Folder => Path.Combine(_root, Project.RelativePath);
     /// <summary>Categoria salvata del progetto, in formato leggibile.</summary>
     public string CategoryLabel => Labels.Category(Project.Category);
@@ -435,6 +437,14 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     private async Task UndoUnifyAsync()
     {
         if (Unified is not { } last) return;
+        if (last.IsImport)
+        {
+            var back = last.Recycled.Count > 0 ? $"\n\nL'originale torna dal Cestino al suo posto:\n{string.Join("\n", last.Recycled)}" : "\n\nL'originale non è nel Cestino: questa operazione non lo tocca.";
+            var gone = last.Created ? $"«{Project.Name}» va nel Cestino con la sua scheda." : $"Da «{Project.Name}» vanno nel Cestino i file aggiunti ({last.Added.Count}).";
+            if (MessageDialog.Ask("Annulla importazione", $"{gone} I file modificati o aggiunti dopo restano.{back}", "Annulla importazione") != true || !await _library.ConfirmLeaveAsync()) return;
+            await _library.UndoUnifyAsync(Project);
+            return;
+        }
         if (MessageDialog.Ask("Annulla unificazione",
             $"Queste copie tornano dal Cestino al loro posto:\n{string.Join("\n", last.Recycled)}\n\nDa «{Project.Name}» si tolgono i file aggiunti ({last.Added.Count}) e la scheda torna com'era.", "Annulla unificazione") != true
             || !await _library.ConfirmLeaveAsync()) return;

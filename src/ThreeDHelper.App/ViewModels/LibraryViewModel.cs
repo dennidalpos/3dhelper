@@ -738,7 +738,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
                 }
             }
         }));
+        _unifications = [.. await Task.Run(() => _unifyLog.Load())];
         await RefreshAsync();
+        ShowUndo();
         var summary = done.Count switch { 0 => "", 1 => $"Importato: {done[0]}. ", _ => $"Importati {Labels.Projects(done.Count)}. " };
         _status.Message = failures.Count == 0 ? summary.Trim() : $"{summary}Non riusciti: {failures.Count}.";
         if (failures.Count > 0) MessageDialog.ShowProblems("Elementi non importati", failures);
@@ -758,12 +760,21 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             return $"{own.Name} in {Labels.Category(category)}";
         }
         var result = _importer.Add(root, item.Source, projects, item.Category, item.Extra);
+        var folder = Path.Combine(root, result.RelativePath);
+        // Il registro si scrive prima del Cestino: un'interruzione resta annullabile. Dove il Cestino manca, l'originale non si può promettere.
+        if (!result.Merged || result.Added > 0)
+            UnifyLog.Save(_unifyLog.NewFile(), new Unification
+            {
+                Root = root, RelativePath = result.RelativePath, IsImport = true, Created = !result.Merged,
+                Added = result.Merged ? [.. result.AddedFiles.Select(f => UnifyLog.Describe(folder, Path.Combine(folder, f)))] : UnifyLog.FilesIn(folder),
+                Recycled = recycle && !item.IsTemporary && HasRecycleBin(item.Source) ? [Path.GetFullPath(item.Source)] : [],
+            });
         // L'importazione è completa: se il Cestino non risponde non va riproposta.
         _inbox.MarkSeen([item.Source]);
         if (item.IsTemporary) Directory.Delete(Path.GetDirectoryName(item.Source)!, recursive: true);
         else if (recycle)
         {
-            RecycleBin.Send(item.Source);
+            Recycle(item.Source);
             RemoveIfEmpty(root, Path.GetDirectoryName(item.Source)!);
         }
         return !result.Merged ? $"{result.Name} in {Labels.Category(result.Category)}" : result.Added == 0 ? $"{result.Name} era già completo" : $"{result.Name}, {result.Added} file aggiunti";
@@ -890,7 +901,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
                 record = record with
                 {
                     MetadataAfter = File.ReadAllText(metadataFile),
-                    Added = [.. record.Added, .. result.AddedFiles.Select(f => new FileInfo(Path.Combine(folder, f))).Select(f => new AddedFile(Path.GetRelativePath(folder, f.FullName), f.Length, f.LastWriteTimeUtc))],
+                    Added = [.. record.Added, .. result.AddedFiles.Select(f => UnifyLog.Describe(folder, Path.Combine(folder, f)))],
                     Recycled = [.. record.Recycled, from],
                 };
                 UnifyLog.Save(log, record);
@@ -922,13 +933,17 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         if (Detail is { } open) open.Unified = LastUnification(open.Project)?.Item;
     }
 
-    /// <summary>Annulla l'ultima unificazione di questo progetto: le copie tornano dal Cestino e i file aggiunti si tolgono.</summary>
+    /// <summary>Annulla l'ultima unificazione o importazione di questo progetto: le copie o l'originale tornano dal Cestino e i file aggiunti ci vanno.</summary>
     public async Task UndoUnifyAsync(Project project)
     {
         if (LastUnification(project) is not { } last) return;
         StopPreviews();
         IReadOnlyList<string>? kept = null;
-        await RunExclusiveAsync(() => _status.RunAsync("Annullamento dell'unificazione…", async () => kept = await Task.Run(() => UnifyLog.Undo(last.File, last.Item, FindRecycled, RestoreRecycled, Recycle))));
+        await RunExclusiveAsync(() => _status.RunAsync(last.Item.IsImport ? "Annullamento dell'importazione…" : "Annullamento dell'unificazione…", async () => kept = await Task.Run(() =>
+        {
+            if (last.Item.IsImport && !HasRecycleBin(last.Item.Root)) throw new IOException($"«{Labels.RootLabel(last.Item.Root)}» è su un disco senza Cestino: i file importati andrebbero persi. Usa Elimina… se vuoi toglierli. Non è stato cambiato nulla.");
+            return UnifyLog.Undo(last.File, last.Item, FindRecycled, RestoreRecycled, Recycle);
+        })));
         _unifications = [.. await Task.Run(() => _unifyLog.Load())];
         if (kept is null)
         {
@@ -936,9 +951,14 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             ShowUndo();
             return;
         }
+        if (last.Item.Created && !Directory.Exists(Path.Combine(last.Item.Root, last.Item.RelativePath)) && Detail is { } gone && SamePlace(gone.Project, project))
+        {
+            SelectedCard = null;
+            CloseDetail();
+        }
         await RefreshAsync();
         ShowUndo();
-        _status.Message = last.Item.Recycled.Count == 1 ? "Unificazione annullata: l'altra copia è tornata al suo posto." : $"Unificazione annullata: {last.Item.Recycled.Count} copie tornate al loro posto.";
+        _status.Message = last.Item.IsImport ? $"Importazione annullata: i file importati sono nel Cestino{(last.Item.Recycled.Count > 0 ? " e l'originale è tornato al suo posto" : "")}." : last.Item.Recycled.Count == 1 ? "Unificazione annullata: l'altra copia è tornata al suo posto." : $"Unificazione annullata: {last.Item.Recycled.Count} copie tornate al loro posto.";
         if (kept.Count > 0) MessageDialog.ShowProblems("Elementi lasciati com'erano", kept);
     }
 

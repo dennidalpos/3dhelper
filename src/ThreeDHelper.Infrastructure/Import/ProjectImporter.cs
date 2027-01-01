@@ -34,13 +34,49 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
     /// <summary>Aggiunge a <paramref name="owner"/> i file che gli mancano, presi da una cartella con lo stesso progetto. La cartella di partenza non cambia.</summary>
     public ImportResult MergeInto(Project owner, string source, CancellationToken ct = default) => Import(owner.Root, source, null, [], null, [owner], ct, always: true);
 
-    /// <summary>Vero se lo ZIP contiene almeno un STL, 3MF o OBJ. Non estrae nulla.</summary>
+    private const long MaxNestedPeek = 512L << 20;
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string, long, DateTime), IReadOnlyList<string>> Nested = new();
+
+    private static bool IsZip(string name) => Path.GetExtension(name).Equals(".zip", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Nomi dei file negli ZIP contenuti in un altro ZIP, a un solo livello. Il risultato si ricorda: la ricerca dei nuovi file si ripete spesso.</summary>
+    private static IReadOnlyList<string> NestedNames(string archive, ZipArchive zip)
+    {
+        var inner = zip.Entries.Where(e => IsZip(e.Name) && !e.IsEncrypted && !e.FullName.StartsWith("__MACOSX/", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (inner.Count == 0) return [];
+        var info = new FileInfo(archive);
+        return Nested.GetOrAdd((info.FullName, info.Length, info.LastWriteTimeUtc), _ =>
+        {
+            var names = new List<string>();
+            var total = 0L;
+            var buffer = new byte[1 << 17];
+            foreach (var entry in inner)
+                try
+                {
+                    using var copy = new FileStream(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 16, FileOptions.DeleteOnClose);
+                    using (var input = entry.Open())
+                        for (int n; (n = input.Read(buffer)) > 0;)
+                        {
+                            if ((total += n) > MaxNestedPeek) return names;
+                            copy.Write(buffer, 0, n);
+                        }
+                    copy.Position = 0;
+                    using var nested = new ZipArchive(copy, ZipArchiveMode.Read);
+                    if (!nested.Entries.Any(e => e.IsEncrypted)) names.AddRange(nested.Entries.Where(e => !e.FullName.StartsWith("__MACOSX/", StringComparison.OrdinalIgnoreCase)).Select(e => e.Name));
+                }
+                catch (InvalidDataException) { /* ZIP interno danneggiato: resta chiuso */ }
+            return names;
+        });
+    }
+
+    /// <summary>Vero se lo ZIP contiene almeno un STL, 3MF o OBJ, anche dentro uno ZIP interno. Non estrae nulla.</summary>
     public static bool HasModels(string archive)
     {
         try
         {
             using var zip = ZipFile.OpenRead(archive);
-            return zip.Entries.Any(e => !e.FullName.StartsWith("__MACOSX/", StringComparison.OrdinalIgnoreCase) && FileKinds.Of(e.Name) == FileKind.Model);
+            return zip.Entries.Any(e => !e.FullName.StartsWith("__MACOSX/", StringComparison.OrdinalIgnoreCase) && FileKinds.Of(e.Name) == FileKind.Model)
+                || NestedNames(archive, zip).Any(n => FileKinds.Of(n) == FileKind.Model);
         }
         catch (InvalidDataException e)
         {
@@ -82,6 +118,7 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
                         var text = new char[1 << 16];
                         metadata = ReadmeParser.Apply(metadata, new string(text, 0, reader.ReadBlock(text)));
                     }
+                    names.AddRange(NestedNames(source, zip));
                 }
                 catch (InvalidDataException e)
                 {
@@ -136,7 +173,9 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
                 if (!Path.GetExtension(source).Equals(".zip", StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Sono supportati solo gli archivi ZIP.");
                 rawName = Path.GetFileNameWithoutExtension(source);
-                Extract(source, staging, ct);
+                var used = new Usage();
+                Extract(source, staging, used, ct);
+                ExtractNested(staging, used, ct);
             }
             else if (FileKinds.Of(source) is FileKind.Model or FileKind.Source)
             {
@@ -155,11 +194,47 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
         }
     }
 
-    private void Extract(string archive, string staging, CancellationToken ct)
+    /// <summary>File e byte estratti, contati insieme per l'archivio e per gli ZIP interni.</summary>
+    private sealed class Usage
+    {
+        public int Files;
+        public long Bytes;
+    }
+
+    /// <summary>Apre gli ZIP contenuti nell'archivio, un solo livello, ciascuno in una cartella col suo nome. Lo ZIP interno resta tra i sorgenti.</summary>
+    private void ExtractNested(string staging, Usage used, CancellationToken ct)
+    {
+        var outer = new DirectoryInfo(staging).EnumerateFiles("*", SearchOption.AllDirectories).ToList();
+        foreach (var inner in outer.Where(f => IsZip(f.Name)))
+        {
+            // Senza modelli, danneggiato o con password resta un file come gli altri.
+            try
+            {
+                using var zip = ZipFile.OpenRead(inner.FullName);
+                if (zip.Entries.Any(e => e.IsEncrypted) || !zip.Entries.Any(e => FileKinds.Of(e.Name) is FileKind.Model or FileKind.Source)) continue;
+            }
+            catch (InvalidDataException) { continue; }
+            var wanted = SafePath(inner.DirectoryName!, Path.GetFileNameWithoutExtension(inner.Name));
+            var target = wanted;
+            for (var n = 2; Path.Exists(target); n++) target = $"{wanted}_{n}";
+            Directory.CreateDirectory(target);
+            Extract(inner.FullName, target, used, ct);
+            // Spesso l'archivio ha gli stessi file sia sciolti sia nello ZIP interno: ne basta una copia.
+            foreach (var file in new DirectoryInfo(target).EnumerateFiles("*", SearchOption.AllDirectories).ToList())
+                if (outer.Where(o => o.Length == file.Length).Any(o => Hash(o.FullName).AsSpan().SequenceEqual(Hash(file.FullName)))) file.Delete();
+        }
+    }
+
+    private static byte[] Hash(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+        return SHA256.HashData(stream);
+    }
+
+    private void Extract(string archive, string staging, Usage used, CancellationToken ct)
     {
         using var zip = ZipFile.OpenRead(archive);
-        if (zip.Entries.Count > _limits.MaxFiles) throw new InvalidDataException("L'archivio contiene troppi file.");
-        long total = 0;
+        if ((used.Files += zip.Entries.Count) > _limits.MaxFiles) throw new InvalidDataException("L'archivio contiene troppi file.");
         var buffer = new byte[1 << 17];
         foreach (var entry in zip.Entries)
         {
@@ -175,7 +250,7 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
                 for (int n; (n = input.Read(buffer)) > 0;)
                 {
                     ct.ThrowIfCancellationRequested();
-                    if ((total += n) > _limits.MaxBytes) throw new InvalidDataException("Il contenuto dell'archivio supera la dimensione massima.");
+                    if ((used.Bytes += n) > _limits.MaxBytes) throw new InvalidDataException("Il contenuto dell'archivio supera la dimensione massima.");
                     output.Write(buffer, 0, n);
                 }
             try { File.SetLastWriteTime(target, entry.LastWriteTime.LocalDateTime); }
@@ -300,12 +375,6 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
             added.Add(Path.GetRelativePath(target, to));
         }
         return new ImportResult(owner.RelativePath, owner.Name, owner.Category, Merged: true, missing.Count) { AddedFiles = added };
-
-        static byte[] Hash(string path)
-        {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-            return SHA256.HashData(stream);
-        }
     }
 
     public static bool IsInside(string path, string parent) =>

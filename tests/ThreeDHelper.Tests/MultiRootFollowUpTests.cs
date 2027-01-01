@@ -80,7 +80,7 @@ public class MultiRootFollowUpTests
             if (Directory.Exists(path)) Directory.Move(path, target);
             else File.Move(path, target);
         };
-        app.Library.FindRecycled = path => Directory.Exists(Path.Combine(bin, Path.GetFileName(path))) ? Path.Combine(bin, Path.GetFileName(path)) : null;
+        app.Library.FindRecycled = path => Path.Exists(Path.Combine(bin, Path.GetFileName(path))) ? Path.Combine(bin, Path.GetFileName(path)) : null;
         app.Library.RestoreRecycled = (from, to) => { Directory.CreateDirectory(Path.GetDirectoryName(to)!); Directory.Move(from, to); };
         app.Library.ReturnCheck = TimeSpan.FromMilliseconds(100);
         app.Settings.Update(s => s with { LibraryRoots = [app.Temp.Library, app.Temp.Library2] });
@@ -310,6 +310,83 @@ public class MultiRootFollowUpTests
         Assert.Equal("modificato a mano", File.ReadAllText(added));
         Assert.Contains("Elementi lasciati com'erano", hooks.Problems);
         Assert.Equal(2, app.Library.Cards.Count);
+    });
+
+    private static async Task ImportAsync(AppHarness app, string source)
+    {
+        ImportDialog.ShowHook = d => { d.Recycle.IsChecked = true; return true; };
+        await app.Library.ImportAsync([source]);
+        Assert.False(app.Status.IsProblem, app.Status.Message);
+        app.Library.SelectedCard = app.Library.Cards.Single(c => c.Project.Name.StartsWith("gancio", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string MakeZip(AppHarness app, string name, string entry, byte[] data)
+    {
+        var path = Path.Combine(app.Temp.Root, name);
+        using var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create);
+        using var stream = zip.CreateEntry(entry).Open();
+        stream.Write(data);
+        return path;
+    }
+
+    [Fact]
+    public Task An_import_is_undone_and_the_original_comes_back() => Wpf.RunAsync(async () =>
+    {
+        using var hooks = new DialogHooks();
+        using var app = await OpenTwoAsync(_ => { });
+        var zip = MakeZip(app, "gancio.zip", "a.stl", Shapes.BinaryStl(Shapes.Box(1, 2, 3)));
+        await ImportAsync(app, zip);
+        Assert.False(File.Exists(zip));
+        Assert.Equal("Annulla importazione…", app.Library.Detail!.UndoLabel);
+        // Senza l'originale nel Cestino non cambia nulla.
+        var find = app.Library.FindRecycled;
+        app.Library.FindRecycled = _ => null;
+        await app.Library.Detail.UndoUnifyCommand.ExecuteAsync(null);
+        Assert.Contains("L'originale non è più nel Cestino", app.Status.Message);
+        Assert.Single(app.Library.Cards);
+        app.Library.FindRecycled = find;
+        app.Library.HasRecycleBin = _ => false;
+        await app.Library.Detail!.UndoUnifyCommand.ExecuteAsync(null);
+        Assert.Contains("senza Cestino", app.Status.Message);
+        app.Library.HasRecycleBin = _ => true;
+        await app.Library.Detail!.UndoUnifyCommand.ExecuteAsync(null);
+        Assert.Contains("Annulla importazione", hooks.Asks);
+        Assert.Contains("Importazione annullata", app.Status.Message);
+        Assert.Empty(app.Library.Cards);
+        Assert.Null(app.Library.Detail);
+        Assert.True(File.Exists(zip));
+    });
+
+    [Fact]
+    public Task Undoing_an_import_keeps_what_changed_later() => Wpf.RunAsync(async () =>
+    {
+        using var hooks = new DialogHooks();
+        using var app = await OpenTwoAsync(_ => { });
+        await ImportAsync(app, MakeZip(app, "gancio.zip", "a.stl", Shapes.BinaryStl(Shapes.Box(1, 2, 3))));
+        var folder = app.Library.Detail!.Folder;
+        File.WriteAllText(Path.Combine(folder, "appunti.txt"), "miei");
+        await app.Library.Detail.UndoUnifyCommand.ExecuteAsync(null);
+        Assert.Contains("Elementi lasciati com'erano", hooks.Problems);
+        Assert.Equal("miei", File.ReadAllText(Path.Combine(folder, "appunti.txt")));
+        Assert.Empty(Directory.EnumerateFiles(folder, "*.stl", SearchOption.AllDirectories));
+    });
+
+    [Fact]
+    public Task Undoing_an_addition_removes_only_the_added_files() => Wpf.RunAsync(async () =>
+    {
+        using var hooks = new DialogHooks();
+        using var app = await OpenTwoAsync(_ => { });
+        await ImportAsync(app, MakeZip(app, "gancio - 1234567.zip", "a.stl", Shapes.BinaryStl(Shapes.Box(1, 2, 3))));
+        var before = TempFolder.Snapshot(app.Temp.Library);
+        var more = MakeZip(app, "gancio - 1234567 (1).zip", "b.stl", Shapes.BinaryStl(Shapes.Box(4, 5, 6)));
+        await ImportAsync(app, more);
+        Assert.Equal(2, app.Library.Detail!.Models.Count);
+        Assert.StartsWith("File aggiunti", app.Library.Detail.UnifiedText);
+        await app.Library.Detail.UndoUnifyCommand.ExecuteAsync(null);
+        Assert.Equal(before, TempFolder.Snapshot(app.Temp.Library));
+        Assert.True(File.Exists(more));
+        // Resta annullabile anche la prima importazione.
+        Assert.StartsWith("Importato", app.Library.Detail!.UnifiedText);
     });
 
     [Theory]

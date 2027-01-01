@@ -64,6 +64,55 @@ public class ImportTests
         Assert.Empty(Directory.EnumerateFileSystemEntries(temp.Library));
     }
 
+    private static byte[] Inner(params (string Path, byte[] Data)[] entries)
+    {
+        using var memory = new MemoryStream();
+        using (var zip = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
+            foreach (var (entry, data) in entries)
+            {
+                using var stream = zip.CreateEntry(entry).Open();
+                stream.Write(data);
+            }
+        return memory.ToArray();
+    }
+
+    [Fact]
+    public void Nested_zip_is_opened_one_level_and_kept()
+    {
+        using var temp = new TempFolder();
+        var other = Shapes.BinaryStl(Shapes.Box(4, 5, 6));
+        var deep = Inner(("fondo.stl", Shapes.BinaryStl(Shapes.Box(7, 8, 9))));
+        var zip = Zip(temp, "Gancio.zip", ("a.stl", Model), ("parti.zip", Inner(("copia.stl", Model), ("b.stl", other), ("altro.zip", deep))));
+        new ProjectImporter().Import(temp.Library, zip, "Ricambi", []);
+        // Il modello già presente fuori non si ripete; lo ZIP di secondo livello resta chiuso.
+        Assert.Equal([@"files\a.stl", @"files\parti\b.stl", @"source\parti.zip", @"source\parti\altro.zip"], Files(temp));
+    }
+
+    [Fact]
+    public void An_archive_with_models_only_in_a_nested_zip_is_recognized()
+    {
+        using var temp = new TempFolder();
+        var zip = Zip(temp, "Gancio.zip", ("parti.zip", Inner(("b.stl", Model))));
+        Assert.True(ProjectImporter.HasModels(zip));
+        Assert.Equal(1, ProjectImporter.Inspect(temp.Library, zip, [], []).Models);
+        Assert.False(ProjectImporter.HasModels(Zip(temp, "fondo.zip", ("x.zip", Inner(("y.zip", Inner(("b.stl", Model))))))));
+        // Danneggiato: resta un file qualunque e non blocca il resto.
+        new ProjectImporter().Import(temp.Library, Zip(temp, "Rotto.zip", ("a.stl", Model), ("rotto.zip", [1, 2, 3])), "Ricambi", []);
+        Assert.Equal([@"files\a.stl", @"source\rotto.zip"], Files(temp));
+    }
+
+    [Fact]
+    public void Nested_zip_has_the_same_checks_and_a_shared_limit()
+    {
+        using var temp = new TempFolder();
+        Assert.Throws<InvalidDataException>(() => new ProjectImporter().Import(temp.Library, Zip(temp, "x.zip", ("a.stl", Model), ("i.zip", Inner(("../../fuori.stl", Model)))), null, []));
+        var data = new byte[60_000];
+        var big = Zip(temp, "big.zip", ("a.stl", data), ("i.zip", Inner(("b.stl", data))));
+        Assert.Throws<InvalidDataException>(() => new ProjectImporter(new ImportLimits(MaxBytes: 100_000)).Import(temp.Library, big, null, []));
+        Assert.Throws<InvalidDataException>(() => new ProjectImporter(new ImportLimits(MaxFiles: 2)).Import(temp.Library, big, null, []));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(temp.Library));
+    }
+
     [Fact]
     public void Folder_import_copies_and_keeps_the_original()
     {

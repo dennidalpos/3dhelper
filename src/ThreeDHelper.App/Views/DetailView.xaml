@@ -26,7 +26,7 @@
                 <TextBlock Text="{Binding DuplicateText}" Foreground="{StaticResource StateWarning}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding DuplicateText}" />
             </DockPanel>
             <DockPanel Margin="0,0,0,6" Visibility="{Binding UnifiedText, Converter={StaticResource PresentToVisible}}">
-                <Button DockPanel.Dock="Right" Content="Annulla unificazione…" Command="{Binding UndoUnifyCommand}" Margin="8,0,0,0" ToolTip="Riporta le altre copie dal Cestino e toglie i file aggiunti" />
+                <Button DockPanel.Dock="Right" Content="{Binding UndoLabel}" Command="{Binding UndoUnifyCommand}" Margin="8,0,0,0" ToolTip="{Binding UndoHint}" />
                 <TextBlock Text="{Binding UnifiedText}" Style="{StaticResource Secondary}" VerticalAlignment="Center" ToolTip="{Binding UnifiedText}" />
             </DockPanel>
             <WrapPanel>
