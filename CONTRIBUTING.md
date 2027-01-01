@@ -12,6 +12,7 @@ Thank you for your interest in 3dhelper.
 
 1. Keep the change focused on a single topic.
 2. Run `dotnet test 3dhelper.slnx` and make sure it passes. Try interface changes by hand: the tests do not cover the interface.
+   Reuse the controls and styles in `src/ThreeDHelper.App/Controls` before adding new markup.
 3. Use synthetic data only: no secrets, personal data, host paths or models you are not allowed to share in code, tests, screenshots or issues.
 4. Open a pull request and fill in the template.
 
