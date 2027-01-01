@@ -40,7 +40,7 @@ The interface and the category names are in Italian only. Categories come from t
 
 ### Not released yet
 
-These changes are in `main` and will be in the version after 0.3.0:
+These changes are in `main` and will be released as 0.4.0. The picture above already shows them:
 
 - If you leave a project, close the app or start a reorganization with unsaved edits, the app asks whether to save them.
 - **Preferito** (favorite) is saved as soon as you click it. The other project fields still need **Salva dati**.

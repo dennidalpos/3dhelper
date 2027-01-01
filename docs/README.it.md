@@ -20,7 +20,7 @@ App per Windows che organizza la cartella dei progetti per stampa 3D: indicizza,
 
 ### Non ancora pubblicato
 
-Queste novità sono in `main` e arriveranno con la versione successiva alla 0.3.0:
+Queste novità sono in `main` e usciranno con la 0.4.0. L'immagine in alto le mostra già:
 
 - Se cambi progetto, chiudi l'app o avvii un riordino con modifiche non salvate, l'app chiede se salvarle.
 - **Preferito** si salva appena lo premi. Per gli altri dati del progetto serve ancora **Salva dati**.
