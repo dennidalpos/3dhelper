@@ -148,6 +148,44 @@ public class ThingiverseTests
         Assert.Equal(2, http.Requests.Count);
     }
 
+    private sealed class FakeSource(byte[] data, bool fail = false) : IModelSource
+    {
+        public string Name => "Finto";
+        public Task<SearchPage> SearchAsync(string query, int page, CancellationToken ct) => throw new NotSupportedException();
+        public Task<SourceDetails> GetDetailsAsync(string id, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<SourceFile>> GetFilesAsync(string id, CancellationToken ct) => throw new NotSupportedException();
+        public async Task DownloadAsync(SourceFile file, Stream destination, IProgress<long>? progress, CancellationToken ct)
+        {
+            await destination.WriteAsync(data, ct);
+            progress?.Report(data.Length);
+            if (fail) throw new SourceException(SourceError.Network, "interrotto");
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Download_imports_complete_projects_only(bool fail)
+    {
+        using var temp = new TempFolder();
+        var data = Shapes.BinaryStl(Shapes.Box(1, 2, 3));
+        var details = new SourceDetails(new SourceModel("7", "Vaso: bello", "Ada", null, "https://www.thingiverse.com/thing:7"), "", "CC BY", ["vaso"]);
+        SourceFile[] files = [new("1", "a.stl", data.Length, ""), new("2", "a.stl", data.Length, ""), new("3", "../b.stl", data.Length, "")];
+        var run = new OnlineImporter(temp.Paths, new ProjectImporter()).DownloadAsync(new FakeSource(data, fail), details, files, temp.Library, "", [], null, default);
+        if (fail)
+        {
+            await Assert.ThrowsAsync<SourceException>(() => run);
+            Assert.Empty(Directory.EnumerateFileSystemEntries(temp.Library));
+        }
+        else
+        {
+            Assert.Equal(@"Casa\Vaso bello", (await run).RelativePath);
+            var project = Assert.Single(LibraryScanner.Scan(temp.Library).Projects);
+            Assert.Equal(("CC BY", "Ada", 3), (project.Metadata.License, project.Metadata.Author, project.Files.Count));
+        }
+        Assert.Empty(Directory.EnumerateFileSystemEntries(Path.Combine(temp.Paths.Root, "downloads")));
+    }
+
     [Fact]
     public void Credentials_round_trip()
     {

@@ -199,6 +199,21 @@ public class ReorganizeTests
     }
 
     [Fact]
+    public void A_failed_reorganization_does_not_hide_the_previous_one()
+    {
+        using var temp = new TempFolder();
+        Fill(temp);
+        var before = TempFolder.Snapshot(temp.Library).Length;
+        var reorganizer = new Reorganizer(temp.Paths);
+        var plan = Plan(temp);
+        reorganizer.Apply(temp.Library, plan);
+        Assert.Equal(0, reorganizer.Apply(temp.Library, plan).Completed); // proposte non più valide
+        Assert.Empty(reorganizer.UndoLast(temp.Library));
+        Assert.Equal(before, TempFolder.Snapshot(temp.Library).Length);
+        Assert.False(reorganizer.CanUndo(temp.Library));
+    }
+
+    [Fact]
     public void Undo_keeps_metadata_edited_after_the_reorganization()
     {
         using var temp = new TempFolder();

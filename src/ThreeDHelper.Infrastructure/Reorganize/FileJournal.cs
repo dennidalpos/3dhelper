@@ -69,7 +69,8 @@ public sealed class FileJournal : IDisposable
     public IReadOnlyList<string> RollbackTo(int mark)
     {
         var problems = Revert(_entries.Skip(mark));
-        _entries.RemoveRange(mark, _entries.Count - mark);
+        // Se resta un problema le voci servono ancora: l'annullamento completo ci riproverà.
+        if (problems.Count == 0) _entries.RemoveRange(mark, _entries.Count - mark);
         return problems;
     }
 
@@ -77,6 +78,13 @@ public sealed class FileJournal : IDisposable
     {
         _writer.WriteLine(JsonSerializer.Serialize(entry, Json));
         _entries.Add(entry);
+    }
+
+    /// <summary>Chiude ed elimina il registro, quando non contiene operazioni da annullare.</summary>
+    public void Discard()
+    {
+        _writer.Dispose();
+        File.Delete(FilePath);
     }
 
     public void Dispose() => _writer.Dispose();

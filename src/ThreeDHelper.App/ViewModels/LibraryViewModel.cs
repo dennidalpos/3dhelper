@@ -160,7 +160,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
                     _index.ReplaceProjects(root, result.Projects);
                     return (result, result.Projects.Select(ToCard).ToList());
                 }, ct);
-                Archives = scan.Archives;
+                // Gli ZIP di progetti già presenti, riconosciuti dall'ID, non sono più da importare.
+                var known = scan.Projects.Select(p => p.Metadata.SourceUrl).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+                Archives = [.. scan.Archives.Where(a => NameNormalizer.ParseFolder(Path.GetFileNameWithoutExtension(a)).ThingId is not { } id || !known.Contains($"https://www.thingiverse.com/thing:{id}"))];
                 OnPropertyChanged(nameof(HasArchives));
                 OnPropertyChanged(nameof(ArchivesLabel));
                 Show(cards);

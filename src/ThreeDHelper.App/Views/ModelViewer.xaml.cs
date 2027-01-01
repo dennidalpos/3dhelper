@@ -51,7 +51,7 @@ public partial class ModelViewer : UserControl
         var geometry = await Task.Run(() => Build(mesh));
         if (!ReferenceEquals(mesh, Mesh)) return; // nel frattempo è stato scelto un altro modello
         Model.Geometry = geometry;
-        LookAt(mesh);
+        Frame(new Vector3D(-1, 1, -0.8));
     }
 
     private static MeshGeometry3D Build(Mesh mesh)
@@ -68,20 +68,27 @@ public partial class ModelViewer : UserControl
         return new MeshGeometry3D { Positions = new Vector3Collection(v), Normals = new Vector3Collection(normals), Indices = new IntCollection(indices) };
     }
 
-    private void LookAt(Mesh mesh)
+    /// <summary>Inquadra il modello così come appare dopo le modifiche, dalla direzione indicata.</summary>
+    private void Frame(Vector3D direction)
     {
-        var c = mesh.Bounds.Center;
-        var radius = Math.Max(0.01, mesh.Bounds.Size.Length() / 2);
-        var direction = new Vector3D(-1, 1, -0.8);
+        if (Mesh is not { } mesh) return;
+        var center = Vector3.Transform(mesh.Bounds.Center, Matrix);
+        var scale = Vector3.TransformNormal(Vector3.UnitX, Matrix).Length();
+        var radius = Math.Max(0.01, mesh.Bounds.Size.Length() * scale / 2);
         direction.Normalize();
         direction *= radius * 3.2;
         Camera.NearPlaneDistance = radius / 100;
         Camera.FarPlaneDistance = radius * 200;
         Camera.LookDirection = direction;
         Camera.UpDirection = new Vector3D(0, 0, 1);
-        Camera.Position = new Point3D(c.X, c.Y, c.Z) - direction;
+        Camera.Position = new Point3D(center.X, center.Y, center.Z) - direction;
     }
 
-    private void Apply(Matrix4x4 m) => Model.Transform = new MatrixTransform3D(new Matrix3D(
-        m.M11, m.M12, m.M13, m.M14, m.M21, m.M22, m.M23, m.M24, m.M31, m.M32, m.M33, m.M34, m.M41, m.M42, m.M43, m.M44));
+    private void Apply(Matrix4x4 m)
+    {
+        Model.Transform = new MatrixTransform3D(new Matrix3D(
+            m.M11, m.M12, m.M13, m.M14, m.M21, m.M22, m.M23, m.M24, m.M31, m.M32, m.M33, m.M34, m.M41, m.M42, m.M43, m.M44));
+        // Scala e rotazione avvengono rispetto all'origine: il modello può spostarsi molto, la camera lo segue.
+        Frame(Camera.LookDirection);
+    }
 }

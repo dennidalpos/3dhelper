@@ -14,7 +14,7 @@ public sealed partial class SettingsViewModel(SettingsStore settings, AppPaths p
     public string DataFolder => paths.Root;
     public string Version => Assembly.GetExecutingAssembly().GetName().Version!.ToString(3);
     public string SlicerText => settings.Current.SlicerPath ?? "Programma predefinito di Windows";
-    public string TokenText => online.IsTokenMissing ? "Nessun token salvato." : "Token salvato in Gestione credenziali di Windows.";
+    public string TokenText => string.IsNullOrWhiteSpace(tokens.Read()) ? "Nessun token salvato." : "Token salvato in Gestione credenziali di Windows.";
 
     public bool WatchDownloads
     {
