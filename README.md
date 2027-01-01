@@ -77,7 +77,7 @@ dotnet test 3dhelper.slnx
 dotnet run --project src/ThreeDHelper.App
 ```
 
-With Inno Setup 7 installed, `./build/build-installer.ps1` creates the setup in `artifacts\installer`, named with the version and an incrementing build number (`3dhelper-0.6.0-build.N-setup.exe`); each run keeps only the latest setup and removes the older ones. The version is set in `Directory.Build.props`.
+With Inno Setup 7 installed, `./build/build-installer.ps1` creates the setup in `artifacts\installer`, named with the version and an incrementing build number (`3dhelper-0.7.0-build.N-setup.exe`); each run keeps only the latest setup and removes the older ones. The version is set in `Directory.Build.props`.
 
 | Path | Content |
 |---|---|

@@ -73,7 +73,7 @@ Con Inno Setup 7 installato:
 ./build/build-installer.ps1
 ```
 
-Il setup è in `artifacts\installer`, con il nome che include versione e numero build incrementale (`3dhelper-0.6.0-build.N-setup.exe`); a ogni run resta solo l'ultimo e i vecchi vengono rimossi. La versione si imposta in `Directory.Build.props`. Non è firmato: SmartScreen può mostrare un avviso.
+Il setup è in `artifacts\installer`, con il nome che include versione e numero build incrementale (`3dhelper-0.7.0-build.N-setup.exe`); a ogni run resta solo l'ultimo e i vecchi vengono rimossi. La versione si imposta in `Directory.Build.props`. Non è firmato: SmartScreen può mostrare un avviso.
 
 Si installa per il solo utente, senza diritti di amministratore. Per aggiornare, chiudi l'app e avvia il nuovo setup: impostazioni, anteprime e registro dei riordini restano, anche dopo la disinstallazione. Arrivando da una versione a cartella singola, la tua cartella diventa automaticamente la prima della libreria.
 
