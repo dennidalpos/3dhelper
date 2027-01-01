@@ -16,6 +16,13 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = _model = model;
         _settings = settings;
+        // Una cartella appena aggiunta propone il riordino: si salta alla scheda con le sue proposte.
+        _model.Library.ShowReorganize = root =>
+        {
+            _model.Reorganize.SelectedRoot = root;
+            ReorganizeTab.IsSelected = true;
+            _ = _model.Reorganize.ComputeCommand.ExecuteAsync(null);
+        };
         // Si riapre dov'era, se quello schermo è ancora collegato.
         if (settings.Current.Window is { Width: > 0, Height: > 0 } place
             && new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight)

@@ -11,14 +11,18 @@ public sealed class TempFolder : IDisposable
 
     public string Root { get; } = Path.Combine(Path.GetTempPath(), "3dhelper-tests", Guid.NewGuid().ToString("N"));
     public string Library => Directory.CreateDirectory(Path.Combine(Root, "library")).FullName;
+    /// <summary>Seconda cartella della libreria, per le prove con più cartelle.</summary>
+    public string Library2 => Directory.CreateDirectory(Path.Combine(Root, "library2")).FullName;
     public AppPaths Paths => new(Path.Combine(Root, "data"));
 
-    public string AddModel(string relative) => AddFile(relative, Shapes.BinaryStl(Shapes.Box(10, 20, 30)));
-    public string AddText(string relative, string text = "x") => AddFile(relative, System.Text.Encoding.UTF8.GetBytes(text));
+    public string AddModel(string relative) => AddModelIn(Library, relative);
+    public string AddText(string relative, string text = "x") => AddTextIn(Library, relative, text);
+    public string AddModelIn(string folder, string relative) => AddFile(folder, relative, Shapes.BinaryStl(Shapes.Box(10, 20, 30)));
+    public string AddTextIn(string folder, string relative, string text = "x") => AddFile(folder, relative, System.Text.Encoding.UTF8.GetBytes(text));
 
-    private string AddFile(string relative, byte[] content)
+    private string AddFile(string folder, string relative, byte[] content)
     {
-        var path = Path.Combine(Library, relative);
+        var path = Path.Combine(folder, relative);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path, content);
         return path;

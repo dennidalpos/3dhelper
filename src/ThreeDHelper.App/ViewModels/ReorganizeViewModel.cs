@@ -20,6 +20,19 @@ public sealed partial class PlanRow(PlannedProject plan) : ObservableObject
 
 public sealed partial class ReorganizeViewModel(LibraryViewModel library, Reorganizer reorganizer, StatusViewModel status) : ObservableObject
 {
+    public LibraryViewModel Library => library;
+    /// <summary>Cartella da riordinare; nulla significa la prima della libreria. Il riordino non attraversa mai le cartelle.</summary>
+    [ObservableProperty] public partial string? SelectedRoot { get; set; }
+    public string? EffectiveRoot => SelectedRoot is { } root && library.Roots.Contains(root) ? root : library.Root;
+
+    partial void OnSelectedRootChanged(string? value)
+    {
+        SetRows([]);
+        EmptyTitle = "Metti in ordine la libreria";
+        Hint = "Calcola le proposte: finché non confermi, nessun file viene toccato.";
+        UpdateUndo();
+    }
+
     public ObservableCollection<PlanRow> Rows { get; } = [];
     [ObservableProperty] public partial PlanRow? SelectedRow { get; set; }
     [ObservableProperty] public partial string EmptyTitle { get; set; } = "Metti in ordine la libreria";
@@ -30,7 +43,7 @@ public sealed partial class ReorganizeViewModel(LibraryViewModel library, Reorga
 
     public string ApplyLabel => SelectedCount == 0 ? "Riordina…" : $"Riordina {Labels.Projects(SelectedCount)}…";
 
-    public void UpdateUndo() => CanUndo = library.Root is { } root && reorganizer.CanUndo(root);
+    public void UpdateUndo() => CanUndo = EffectiveRoot is { } root && reorganizer.CanUndo(root);
 
     [RelayCommand]
     private Task ComputeAsync() => ProposeAsync(null);
@@ -41,9 +54,9 @@ public sealed partial class ReorganizeViewModel(LibraryViewModel library, Reorga
 
     private Task ProposeAsync(Func<Project, string?>? convert) => status.RunAsync("Calcolo delle proposte…", async () =>
     {
-        if (library.Root is not { } root)
+        if (EffectiveRoot is not { } root)
         {
-            status.Message = "Scegli prima la cartella di lavoro.";
+            status.Message = "Aggiungi prima una cartella alla libreria.";
             return;
         }
         // Si parte sempre da una lettura nuova: l'indice potrebbe non essere aggiornato.
@@ -91,8 +104,9 @@ public sealed partial class ReorganizeViewModel(LibraryViewModel library, Reorga
     private async Task ApplyAsync()
     {
         var plan = Rows.Where(r => r.IsSelected).Select(r => r.Plan).ToList();
-        if (plan.Count == 0 || library.Root is not { } root) return;
-        if (MessageDialog.Ask("Riordina", $"Riordinare {Labels.Projects(plan.Count)} ({plan.Sum(p => p.Moves.Count)} file)?\nPotrai annullare l'operazione.", "Riordina") != true || !await library.ConfirmLeaveAsync()) return;
+        if (plan.Count == 0 || EffectiveRoot is not { } root) return;
+        var where = library.HasManyRoots ? $" in «{Labels.RootLabel(root)}»" : "";
+        if (MessageDialog.Ask("Riordina", $"Riordinare {Labels.Projects(plan.Count)} ({plan.Sum(p => p.Moves.Count)} file){where}?\nPotrai annullare l'operazione.", "Riordina") != true || !await library.ConfirmLeaveAsync()) return;
         await ChangeFilesAsync("Riordino in corso…", () =>
         {
             var progress = new Progress<int>(n => { if (status.IsBusy) status.Message = $"Riordino: {n} di {plan.Count}"; });
@@ -107,8 +121,9 @@ public sealed partial class ReorganizeViewModel(LibraryViewModel library, Reorga
     [RelayCommand(CanExecute = nameof(CanUndo))]
     private async Task UndoAsync()
     {
-        if (library.Root is not { } root) return;
-        if (MessageDialog.Ask("Annulla riordino", "Riportare i file dov'erano prima dell'ultimo riordino?", "Riporta i file") != true || !await library.ConfirmLeaveAsync()) return;
+        if (EffectiveRoot is not { } root) return;
+        var where = library.HasManyRoots ? $" in «{Labels.RootLabel(root)}»" : "";
+        if (MessageDialog.Ask("Annulla riordino", $"Riportare i file dov'erano prima dell'ultimo riordino{where}?", "Riporta i file") != true || !await library.ConfirmLeaveAsync()) return;
         await ChangeFilesAsync("Annullamento in corso…", () => Task.Run(() => ("Riordino annullato.", reorganizer.UndoLast(root))));
     }
 

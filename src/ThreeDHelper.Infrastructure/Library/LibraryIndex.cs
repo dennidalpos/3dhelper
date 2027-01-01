@@ -52,7 +52,7 @@ public sealed class LibraryIndex
         var result = new List<Project>();
         using var reader = command.ExecuteReader();
         while (reader.Read())
-            if (JsonSerializer.Deserialize<Project>(reader.GetString(0)) is { } project) result.Add(project);
+            if (JsonSerializer.Deserialize<Project>(reader.GetString(0)) is { } project) result.Add(project with { Root = root });
         return result;
     }
 

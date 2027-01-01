@@ -33,6 +33,14 @@
                     <GridViewColumn Width="190" Header="Trovato in">
                         <GridViewColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Origin}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Source}" /></DataTemplate></GridViewColumn.CellTemplate>
                     </GridViewColumn>
+                    <GridViewColumn x:Name="Destination" Width="170" Header="Destinazione">
+                        <GridViewColumn.CellTemplate><DataTemplate>
+                            <ComboBox Width="150" ItemsSource="{Binding RootChoices}" SelectedItem="{Binding Root}" IsEnabled="{Binding CanChooseRoot}" AutomationProperties.Name="Cartella di destinazione"
+                                      ToolTip="Cartella della libreria in cui importare">
+                                <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Converter={StaticResource FolderLabel}}" ToolTip="{Binding Mode=OneWay}" /></DataTemplate></ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </DataTemplate></GridViewColumn.CellTemplate>
+                    </GridViewColumn>
                 </GridView>
             </ListView.View>
         </ListView>

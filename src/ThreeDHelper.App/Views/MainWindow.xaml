@@ -32,7 +32,7 @@
         <TabControl x:Name="Tabs">
             <TabItem Header="Libreria"><v:LibraryView DataContext="{Binding Library}" /></TabItem>
             <TabItem x:Name="SiteTab" Header="Thingiverse"><v:OnlineView DataContext="{Binding Online}" /></TabItem>
-            <TabItem Header="Riordina"><v:ReorganizeView DataContext="{Binding Reorganize}" /></TabItem>
+            <TabItem x:Name="ReorganizeTab" Header="Riordina"><v:ReorganizeView DataContext="{Binding Reorganize}" /></TabItem>
             <TabItem Header="Impostazioni"><v:SettingsView DataContext="{Binding Settings}" /></TabItem>
         </TabControl>
         <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,10,0" Padding="10,3" Click="OnBadge" ToolTip="{Binding Online.SessionHint}" AutomationProperties.Name="{Binding Online.SessionName}">

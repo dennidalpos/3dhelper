@@ -33,6 +33,8 @@ public sealed record ProjectFile(string RelativePath, FileKind Kind, long Size, 
 
 public sealed record Project
 {
+    /// <summary>Cartella della libreria a cui appartiene: con più cartelle, due progetti possono avere lo stesso percorso relativo.</summary>
+    public string Root { get; init; } = "";
     /// <summary>Percorso relativo alla cartella di lavoro; vuoto per i file sciolti nella radice.</summary>
     public required string RelativePath { get; init; }
     public required string Name { get; init; }

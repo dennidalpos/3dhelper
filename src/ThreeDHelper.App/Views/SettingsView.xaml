@@ -5,10 +5,23 @@
              xmlns:v="clr-namespace:ThreeDHelper.Ui.Views">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <WrapPanel Margin="8">
-            <c:Card Header="Cartella della libreria">
+            <c:Card Header="Cartelle della libreria">
                 <StackPanel>
-                    <TextBlock Text="{Binding Library.Root, TargetNullValue='Non ancora scelta'}" Margin="0,0,0,8" TextWrapping="Wrap" />
-                    <Button Content="Cambia cartella…" Command="{Binding Library.ChooseRootCommand}" />
+                    <TextBlock Margin="0,0,0,8" TextWrapping="Wrap" Text="Cartelle indipendenti, mostrate insieme nella libreria. La prima è la destinazione predefinita delle importazioni. Togliere una cartella non elimina i file." />
+                    <ItemsControl ItemsSource="{Binding Library.Roots}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,0,0,4">
+                                    <Button DockPanel.Dock="Right" Content="Togli" Margin="8,0,0,0" ToolTip="Toglie la cartella dalla libreria. I file restano dove sono."
+                                            Command="{Binding DataContext.Library.RemoveRootCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                    <Button DockPanel.Dock="Right" Content="Apri" Margin="8,0,0,0" ToolTip="Apre la cartella in Esplora file"
+                                            Command="{Binding DataContext.Library.OpenRootFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                    <TextBlock Text="{Binding Mode=OneWay}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Mode=OneWay}" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Content="Aggiungi cartella…" Command="{Binding Library.AddRootCommand}" />
                 </StackPanel>
             </c:Card>
 

@@ -74,11 +74,13 @@ internal sealed class DialogHooks : IDisposable
     public List<string> Asks { get; } = [];
     public List<string> Problems { get; } = [];
     public bool? Answer { get; set; }
+    /// <summary>Risposta per titolo, quando domande diverse vogliono risposte diverse.</summary>
+    public Func<string, bool?>? AnswerFor { get; set; }
 
     public DialogHooks(bool? answer = true)
     {
         Answer = answer;
-        MessageDialog.AskHook = (title, _, _, _) => { Asks.Add(title); return Answer; };
+        MessageDialog.AskHook = (title, _, _, _) => { Asks.Add(title); return AnswerFor is { } answerFor ? answerFor(title) : Answer; };
         MessageDialog.ProblemsHook = (title, _) => Problems.Add(title);
     }
 
@@ -88,6 +90,7 @@ internal sealed class DialogHooks : IDisposable
         MessageDialog.ProblemsHook = null;
         ImportDialog.ShowHook = null;
         CategoryDialog.ShowHook = null;
+        FoldersDialog.ShowHook = null;
     }
 }
 
@@ -108,7 +111,7 @@ internal sealed class AppHarness : IDisposable
     {
         Settings = new SettingsStore(Temp.Paths);
         // Niente Cestino vero nelle prove: gli originali restano al loro posto.
-        Settings.Update(s => s with { LibraryRoot = Temp.Library, WatchedFolders = [], RecycleOriginals = false });
+        Settings.Update(s => s with { LibraryRoots = [Temp.Library], WatchedFolders = [], RecycleOriginals = false });
         Index = new LibraryIndex(Temp.Paths);
         Previews = new PreviewService(Temp.Paths, Index);
         Inbox = new Inbox(Temp.Paths);

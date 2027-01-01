@@ -64,7 +64,7 @@ public static class LibraryScanner
             // Gli archivi accanto ad altri progetti sono download da importare, non parte dei file sciolti.
             if (isLoose && relative.Length > 0) folders.Add(relative);
             if (isLoose) own.RemoveAll(f => FileKinds.Of(f.Name) == FileKind.Archive);
-            projects.Add(Build(directory, relative, own, saved, isLoose));
+            projects.Add(Build(root, directory, relative, own, saved, isLoose));
             progress?.Report(projects.Count);
             return [];
         }
@@ -88,7 +88,7 @@ public static class LibraryScanner
     private static bool HasSavedProjects(DirectoryInfo directory) =>
         directory.EnumerateDirectories(FileKinds.MetadataFolder, new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.System }).Any();
 
-    private static Project Build(DirectoryInfo directory, string relative, List<FileInfo> files, ProjectMetadata? saved, bool isLoose)
+    private static Project Build(string root, DirectoryInfo directory, string relative, List<FileInfo> files, ProjectMetadata? saved, bool isLoose)
     {
         var metadata = saved ?? new ProjectMetadata();
         var parsed = NameNormalizer.ParseFolder(directory.Name);
@@ -107,6 +107,7 @@ public static class LibraryScanner
         var category = metadata.Category ?? (isLoose ? relative : Path.GetDirectoryName(relative) ?? "");
         return new Project
         {
+            Root = root,
             RelativePath = relative,
             Name = name,
             Category = category,

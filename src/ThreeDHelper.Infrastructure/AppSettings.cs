@@ -9,7 +9,8 @@ public sealed record AppSettings
     public const double DefaultCardSize = 160;
     public const double DefaultModelSize = 92;
 
-    public string? LibraryRoot { get; init; }
+    /// <summary>Cartelle della libreria, indipendenti e mostrate insieme. La prima è la destinazione predefinita delle importazioni.</summary>
+    public IReadOnlyList<string>? LibraryRoots { get; init; }
     public string? SlicerPath { get; init; }
     /// <summary>Cartelle in cui cercare nuovi download da proporre. Null finché non si è letta l'impostazione della 0.2.</summary>
     public IReadOnlyList<string>? WatchedFolders { get; init; }
@@ -23,6 +24,8 @@ public sealed record AppSettings
     public bool SiteSignedIn { get; init; }
     public WindowPlace? Window { get; init; }
 
+    /// <summary>Cartella singola delle versioni precedenti, letta solo per passare a <see cref="LibraryRoots"/>.</summary>
+    public string? LibraryRoot { get; init; }
     /// <summary>Impostazioni della 0.2, lette solo per passare a <see cref="WatchedFolders"/>.</summary>
     public bool WatchDownloads { get; init; }
     public DateTime? WatchDownloadsSince { get; init; }
@@ -40,13 +43,14 @@ public sealed class SettingsStore(AppPaths paths)
 
     private static AppSettings Load(string path)
     {
+        var settings = new AppSettings();
         try
         {
-            return File.Exists(path) ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), AtomicFile.Json) ?? new() : new();
+            if (File.Exists(path)) settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), AtomicFile.Json) ?? new();
         }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
-        {
-            return new();
-        }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { }
+        return settings.LibraryRoots is null
+            ? settings with { LibraryRoots = settings.LibraryRoot is { } root ? [root] : [], LibraryRoot = null }
+            : settings;
     }
 }

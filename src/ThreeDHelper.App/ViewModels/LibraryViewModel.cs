@@ -29,7 +29,11 @@ public sealed partial class ProjectCard(Project project, string signature) : Obs
     public string FileName { get; } = Path.GetFileName(project.RelativePath) is { Length: > 0 } name ? name : project.Name;
     public string Models => Labels.Models(ModelCount);
     public string Code => Labels.Code(Project.Metadata.ThingCode);
-    public string FullName => $"{Project.Name}, {Author}, {Models}, {Code}";
+    /// <summary>Categoria in formato leggibile, mostrata sulla scheda.</summary>
+    public string CategoryTitle => Labels.Category(Project.Category);
+    /// <summary>Nome della cartella della libreria da cui viene il progetto.</summary>
+    public string Origin => Labels.RootLabel(Project.Root);
+    public string FullName => $"{Project.Name}, {Author}, {Models}, {Code}, {CategoryTitle}";
     /// <summary>Categoria in snake_case, uguale anche per le cartelle non ancora riordinate.</summary>
     public string Category { get; } = NameNormalizer.SnakePath(project.Category);
     /// <summary>Larghezza in pixel con cui è stata letta l'anteprima.</summary>
@@ -48,8 +52,11 @@ public sealed partial class TreeNode(NodeKind kind, string label, string path) :
     public NodeKind Kind { get; } = kind;
     public string Label { get; } = label;
     public string Path { get; } = path;
+    /// <summary>Cartella della libreria, solo per i nodi progetto: le categorie sono unificate.</summary>
+    public string Root { get; init; } = "";
     public int Count { get; set; }
     public string Text => Kind == NodeKind.Project ? Label : $"{Label} ({Count})";
+    public string Tip => Kind == NodeKind.Project ? System.IO.Path.Combine(Root, Path) : Text;
     public FontWeight Weight => Kind is NodeKind.Project or NodeKind.Category ? FontWeights.Normal : FontWeights.SemiBold;
     /// <summary>Le categorie vuote restano visibili ma in secondo piano.</summary>
     public double Opacity => Kind == NodeKind.Category && Count == 0 ? 0.6 : 1;
@@ -57,7 +64,14 @@ public sealed partial class TreeNode(NodeKind kind, string label, string path) :
     [ObservableProperty] public partial bool IsExpanded { get; set; }
     [ObservableProperty] public partial bool IsSelected { get; set; }
 
-    public bool IsSame(TreeNode? other) => other is not null && Kind == other.Kind && Label == other.Label && Path.Equals(other.Path, StringComparison.OrdinalIgnoreCase);
+    public bool IsSame(TreeNode? other) => other is not null && Kind == other.Kind && Label == other.Label
+        && Path.Equals(other.Path, StringComparison.OrdinalIgnoreCase) && Root.Equals(other.Root, StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>Voce del filtro per cartella: il percorso vuoto mostra tutte le cartelle.</summary>
+public sealed record RootChoice(string Path)
+{
+    public string Label => Path.Length == 0 ? "Tutte le cartelle" : Labels.RootLabel(Path);
 }
 
 /// <summary>Un elemento trovato o scelto dall'utente, con la categoria proposta. Niente si muove finché non viene confermato.</summary>
@@ -73,6 +87,10 @@ public sealed partial class ImportProposal : ObservableObject
     public Project? InLibrary { get; init; }
     /// <summary>Scaricato dal browser dell'app in un'area temporanea.</summary>
     public bool IsTemporary { get; init; }
+    /// <summary>Cartella della libreria in cui importare. Per un progetto già presente è la sua e non si cambia.</summary>
+    public string Root { get; set; } = "";
+    public IReadOnlyList<string> RootChoices { get; set; } = [];
+    public bool CanChooseRoot => InLibrary is null;
     public IReadOnlyList<string> Categories { get; set; } = [];
     public string Origin => IsTemporary ? "Browser dell'app" : System.IO.Path.GetDirectoryName(Source) ?? "";
     [ObservableProperty] public partial string Category { get; set; } = "";
@@ -94,10 +112,12 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private readonly Inbox _inbox;
     private readonly Reorganizer _reorganizer;
     private readonly string _browserDownloads;
-    private LibraryWatcher? _watcher;
+    private readonly Dictionary<string, LibraryWatcher> _watchers = new(StringComparer.OrdinalIgnoreCase);
     private List<LibraryWatcher> _folderWatchers = [];
-    private IReadOnlyList<string> _archives = [];
-    private IReadOnlyList<string> _folders = [];
+    // Schede, archivi e cartelle di categoria, per cartella della libreria.
+    private readonly Dictionary<string, List<ProjectCard>> _cards = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, IReadOnlyList<string>> _archives = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, IReadOnlyList<string>> _folders = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, ProjectMetadata> _pages = new(StringComparer.OrdinalIgnoreCase);
     private bool _finding, _findAgain;
     private TreeNode? _node;
@@ -110,6 +130,13 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         _browserDownloads = Path.Combine(paths.Root, "downloads");
         View = CollectionViewSource.GetDefaultView(Cards);
         View.Filter = o => Matches((ProjectCard)o);
+        Roots.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(Root));
+            OnPropertyChanged(nameof(HasRoot));
+            OnPropertyChanged(nameof(HasManyRoots));
+            OnPropertyChanged(nameof(RootFilters));
+        };
     }
 
     public ObservableCollection<ProjectCard> Cards { get; } = [];
@@ -117,8 +144,17 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     public ObservableCollection<TreeNode> Tree { get; } = [];
     public ObservableCollection<ImportProposal> Pending { get; } = [];
     public ObservableCollection<string> WatchedFolders { get; } = [];
-    public string? Root => _settings.Current.LibraryRoot;
-    public bool HasRoot => Root is not null;
+    /// <summary>Cartelle della libreria, indipendenti. La prima è la destinazione predefinita delle importazioni.</summary>
+    public ObservableCollection<string> Roots { get; } = [];
+    public string? Root => Roots.FirstOrDefault();
+    public bool HasRoot => Roots.Count > 0;
+    public bool HasManyRoots => Roots.Count > 1;
+    public IReadOnlyList<RootChoice> RootFilters => [new(""), .. Roots.Select(r => new RootChoice(r))];
+    /// <summary>La finestra principale la collega al salto alla scheda Riordina con le proposte per una cartella appena aggiunta.</summary>
+    public Action<string>? ShowReorganize { get; set; }
+
+    [ObservableProperty] public partial string RootFilter { get; set; } = "";
+    partial void OnRootFilterChanged(string value) => ApplyFilter();
     public bool HasPending => Pending.Count > 0;
     public bool HasOnePending => Pending.Count == 1;
     public string PendingLabel => Pending.Count == 1
@@ -134,7 +170,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             _settings.Update(s => s with { CardSize = value });
             OnPropertyChanged();
             OnPropertyChanged(nameof(CardImageHeight));
-            if (Root is { } root && Cards.Any(c => c.Thumbnail is not null && c.ThumbnailWidth < ThumbnailPixels)) StartPreviews(root, _rootLifetime.Token);
+            if (Cards.Any(c => c.Thumbnail is not null && c.ThumbnailWidth < ThumbnailPixels)) StartPreviews(_rootLifetime.Token);
         }
     }
 
@@ -188,61 +224,128 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         UsedCategories.Concat(CategoryCatalog.All.Select(c => c.Path)).DistinctBy(NameNormalizer.SnakePath).OrderBy(CategoryCatalog.TitleOf, StringComparer.CurrentCultureIgnoreCase);
 
     public IReadOnlyList<string> UsedCategories =>
-        [.. Cards.Select(c => c.Project.Category).Concat(_folders).Where(c => c.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
+        [.. Cards.Select(c => c.Project.Category).Concat(_folders.Values.SelectMany(f => f)).Where(c => c.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
 
     public IReadOnlyList<Project> Projects => [.. Cards.Select(c => c.Project)];
+
+    private List<Project> ProjectsIn(string root) => [.. _cards.GetValueOrDefault(root, []).Select(c => c.Project)];
+
+    private List<ProjectCard> MergedCards() => [.. Roots.SelectMany(r => _cards.GetValueOrDefault(r, []))];
 
     public async Task StartAsync()
     {
         StartWatchedFolders();
-        if (Root is { } root)
-        {
-            if (Directory.Exists(root)) await OpenRootAsync(root);
-            else _status.ShowProblem($"La cartella di lavoro non è disponibile: {root}");
-        }
+        foreach (var root in _settings.Current.LibraryRoots!) Roots.Add(root);
+        foreach (var root in Roots.Where(Directory.Exists))
+            _cards[root] = await Task.Run(() => _index.LoadProjects(root).Select(ToCard).ToList());
+        Show(MergedCards());
+        ResumeWatching();
+        var unavailable = Roots.Where(r => !Directory.Exists(r)).ToList();
+        if (unavailable.Count > 0) _status.ShowProblem($"Cartelle non disponibili: {string.Join(", ", unavailable)}.");
+        await RefreshAsync();
     }
 
     [RelayCommand]
-    private async Task ChooseRootAsync()
+    private async Task AddRootAsync()
     {
-        if (!await ConfirmLeaveAsync()) return;
-        var dialog = new OpenFolderDialog { Title = "Scegli la cartella di lavoro dei progetti", InitialDirectory = Root ?? "" };
-        if (dialog.ShowDialog() != true) return;
-        var root = dialog.FolderName;
-        _settings.Update(s => s with { LibraryRoot = root });
-        OnPropertyChanged(nameof(Root));
-        OnPropertyChanged(nameof(HasRoot));
-        await OpenRootAsync(root);
+        var dialog = new OpenFolderDialog { Title = "Aggiungi una cartella di progetti", InitialDirectory = Root ?? "" };
+        if (dialog.ShowDialog() == true) await AdoptRootAsync(dialog.FolderName);
     }
 
-    private async Task OpenRootAsync(string root)
+    /// <summary>Aggiunge una cartella alla libreria e propone di normalizzarla. Nessun file si tocca senza conferma.</summary>
+    public async Task AdoptRootAsync(string folder)
     {
-        _rootLifetime.Cancel();
-        _rootLifetime = new CancellationTokenSource();
-        SelectedCard = null;
-        CloseDetail();
-        Cards.Clear();
-        _node = null;
-        _isScanned = false;
-        (_archives, _folders) = ([], []);
-        Pending.Clear();
-        PendingChanged();
-        Show(await Task.Run(() => _index.LoadProjects(root).Select(ToCard).ToList()));
+        if (Roots.Any(r => r.TrimEnd('\\').Equals(folder.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)))
+        {
+            _status.Message = "Questa cartella fa già parte della libreria.";
+            return;
+        }
+        if (Roots.Any(r => ProjectImporter.IsInside(folder, r)))
+        {
+            _status.Message = "Questa cartella è già dentro una cartella della libreria.";
+            return;
+        }
+        if (Roots.Any(r => ProjectImporter.IsInside(r, folder)))
+        {
+            _status.Message = "Questa cartella contiene già una cartella della libreria: aggiungile separatamente.";
+            return;
+        }
+        ScanResult? scan = null;
+        await _status.RunAsync($"Lettura di {Labels.RootLabel(folder)}…", async () =>
+        {
+            scan = await Task.Run(() => LibraryScanner.Scan(folder));
+            _index.ReplaceProjects(folder, scan.Projects);
+        });
+        if (scan is null) return; // l'errore è già nella barra
+        Roots.Add(folder);
+        SaveRoots();
+        (_cards[folder], _archives[folder], _folders[folder]) = ([.. scan.Projects.Select(ToCard)], scan.Archives, scan.Folders);
+        _isScanned = true;
+        Show(MergedCards());
         ResumeWatching();
-        await RefreshAsync();
+        await FindNewAsync();
+        StartPreviews(_rootLifetime.Token);
+        _status.Message = $"Cartella aggiunta: {Labels.Projects(scan.Projects.Count)} in {Labels.RootLabel(folder)}.";
+        var plan = ReorganizePlanner.Plan(folder, scan.Projects);
+        if (plan.Count > 0 && MessageDialog.Ask("Metti in ordine la cartella",
+            $"«{Labels.RootLabel(folder)}» ha {Labels.Projects(plan.Count)} da normalizzare ({plan.Sum(p => p.Moves.Count)} file da spostare).\nVuoi vedere le proposte? Finché non confermi, nessun file viene toccato.",
+            "Mostra proposte") == true)
+            ShowReorganize?.Invoke(folder);
     }
+
+    /// <summary>Toglie una cartella dalla libreria: i file restano dove sono.</summary>
+    [RelayCommand]
+    private async Task RemoveRootAsync(string root)
+    {
+        if (Roots.FirstOrDefault(r => r.Equals(root, StringComparison.OrdinalIgnoreCase)) is not { } own) return;
+        if (Detail is { } detail && detail.Project.Root.Equals(own, StringComparison.OrdinalIgnoreCase) && !await ConfirmLeaveAsync()) return;
+        Roots.Remove(own);
+        SaveRoots();
+        if (_watchers.Remove(own, out var watcher)) watcher.Dispose();
+        _cards.Remove(own);
+        _archives.Remove(own);
+        _folders.Remove(own);
+        if (RootFilter.Equals(own, StringComparison.OrdinalIgnoreCase)) RootFilter = "";
+        foreach (var item in Pending.Where(p => p.Root.Equals(own, StringComparison.OrdinalIgnoreCase)).ToList()) Pending.Remove(item);
+        PendingChanged();
+        if (Detail is { } open && open.Project.Root.Equals(own, StringComparison.OrdinalIgnoreCase))
+        {
+            SelectedCard = null;
+            CloseDetail();
+        }
+        Show(MergedCards());
+        StartPreviews(_rootLifetime.Token);
+        await FindNewAsync();
+        _status.Message = $"Cartella tolta dalla libreria: {Labels.RootLabel(own)}. I file restano dove sono.";
+    }
+
+    [RelayCommand]
+    private void OpenRootFolder(string root) => Shell.OpenFolder(root);
+
+    /// <summary>Il pulsante Cartelle: elenco, aggiunta e rimozione senza passare dalle impostazioni.</summary>
+    [RelayCommand]
+    private async Task ManageRootsAsync()
+    {
+        var dialog = new Views.FoldersDialog(this) { Owner = Application.Current.MainWindow };
+        if ((Views.FoldersDialog.ShowHook is { } hook ? hook(dialog) : dialog.ShowDialog()) != true) return;
+        if (dialog.AddRequested) await AddRootAsync();
+        else if (dialog.RootToRemove is { } root) await RemoveRootAsync(root);
+    }
+
+    private void SaveRoots() => _settings.Update(s => s with { LibraryRoots = [.. Roots] });
 
     /// <summary>Sospende la sorveglianza durante le operazioni dell'app sui file.</summary>
     private void PauseWatching()
     {
-        _watcher?.Dispose();
-        _watcher = null;
+        foreach (var watcher in _watchers.Values) watcher.Dispose();
+        _watchers.Clear();
     }
 
     private void ResumeWatching()
     {
         PauseWatching();
-        if (Root is { } root && Directory.Exists(root)) _watcher = new LibraryWatcher(root, () => _ui.Post(_ => _ = ScanAsync(announce: false), null));
+        foreach (var root in Roots.Where(Directory.Exists))
+            _watchers[root] = new LibraryWatcher(root, () => _ui.Post(_ => _ = ScanAsync(announce: false, onlyRoot: root), null));
     }
 
     [RelayCommand]
@@ -252,26 +355,51 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     public Task RescanAsync() => ScanAsync(announce: false);
 
     /// <summary>La riscansione avviata dalla sorveglianza non annuncia nulla, così non copre l'esito di altre operazioni.</summary>
-    private async Task ScanAsync(bool announce)
+    private async Task ScanAsync(bool announce, string? onlyRoot = null)
     {
-        if (Root is not { } root) return;
+        if (Roots.Count == 0) return;
         var ct = _rootLifetime.Token;
-        await _status.RunAsync(announce ? "Lettura della cartella di lavoro…" : null, async () =>
+        var roots = onlyRoot is null ? Roots.ToList() : [onlyRoot];
+        var many = Roots.Count > 1;
+        await _status.RunAsync(announce ? "Lettura della libreria…" : null, async () =>
         {
             await _scanGate.WaitAsync(ct);
             try
             {
-                var progress = new Progress<int>(n => { if (announce && _status.IsBusy) _status.Message = $"Lettura della cartella di lavoro: {Labels.Projects(n)}…"; });
-                var (scan, cards) = await Task.Run(() =>
+                var unreadable = 0;
+                var missing = new List<string>();
+                foreach (var root in roots)
                 {
-                    var result = LibraryScanner.Scan(root, progress, ct);
-                    _index.ReplaceProjects(root, result.Projects);
-                    return (result, result.Projects.Select(ToCard).ToList());
-                }, ct);
-                (_archives, _folders) = (scan.Archives, scan.Folders);
+                    if (!Directory.Exists(root))
+                    {
+                        missing.Add(root);
+                        continue;
+                    }
+                    var progress = new Progress<int>(n =>
+                    {
+                        if (announce && _status.IsBusy)
+                            _status.Message = many ? $"Lettura di {Labels.RootLabel(root)}: {Labels.Projects(n)}…" : $"Lettura della cartella di lavoro: {Labels.Projects(n)}…";
+                    });
+                    try
+                    {
+                        var (scan, cards) = await Task.Run(() =>
+                        {
+                            var result = LibraryScanner.Scan(root, progress, ct);
+                            _index.ReplaceProjects(root, result.Projects);
+                            return (result, result.Projects.Select(ToCard).ToList());
+                        }, ct);
+                        (_cards[root], _archives[root], _folders[root]) = (cards, scan.Archives, scan.Folders);
+                        unreadable += scan.Unreadable.Count;
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                    {
+                        missing.Add(root);
+                    }
+                }
                 _isScanned = true;
-                Show(cards);
-                if (announce) _status.Message = scan.Unreadable.Count == 0 ? "Libreria aggiornata." : $"Libreria aggiornata. {Labels.Count(scan.Unreadable.Count, "cartella non leggibile", "cartelle non leggibili")}.";
+                Show(MergedCards());
+                if (announce) _status.Message = unreadable == 0 ? "Libreria aggiornata." : $"Libreria aggiornata. {Labels.Count(unreadable, "cartella non leggibile", "cartelle non leggibili")}.";
+                if (missing.Count > 0) _status.ShowProblem($"Cartelle non disponibili: {string.Join(", ", missing)}.");
             }
             finally
             {
@@ -280,12 +408,14 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         });
         if (ct.IsCancellationRequested) return;
         await FindNewAsync();
-        StartPreviews(root, ct);
+        StartPreviews(ct);
     }
 
-    private sealed record Found(string Source, SourceInfo Info, ProjectMetadata? Extra = null, Project? InLibrary = null, bool IsTemporary = false);
+    private sealed record Found(string Root, string Source, SourceInfo Info, ProjectMetadata? Extra = null, Project? InLibrary = null, bool IsTemporary = false);
 
-    /// <summary>Cerca novità nella libreria, nelle cartelle analizzate e tra i download del browser. Propone soltanto.</summary>
+    private sealed record RootSnapshot(string Root, IReadOnlyList<Project> Projects, IReadOnlyList<string> Archives);
+
+    /// <summary>Cerca novità nelle cartelle della libreria, nelle cartelle analizzate e tra i download del browser. Propone soltanto.</summary>
     public async Task FindNewAsync()
     {
         if (_finding)
@@ -299,13 +429,20 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             do
             {
                 _findAgain = false;
-                if (Root is not { } root) return;
-                var (projects, used, archives, folders, pages) = (Projects, UsedCategories, _archives, WatchedFolders.ToList(), new Dictionary<string, ProjectMetadata>(_pages, StringComparer.OrdinalIgnoreCase));
-                var (found, waiting) = await Task.Run(() => Collect(root, projects, used, archives, folders, pages));
-                if (!root.Equals(Root, StringComparison.OrdinalIgnoreCase)) return;
+                if (Root is not { } primary) return;
+                var roots = Roots.ToList();
+                var snapshots = roots.Select(r => new RootSnapshot(r, ProjectsIn(r), _archives.GetValueOrDefault(r, []))).ToList();
+                var (used, folders, pages) = (UsedCategories, WatchedFolders.ToList(), new Dictionary<string, ProjectMetadata>(_pages, StringComparer.OrdinalIgnoreCase));
+                var (found, waiting) = await Task.Run(() => Collect(snapshots, primary, used, folders, pages));
+                // Le cartelle possono essere cambiate durante la lettura: si riprova con quelle attuali.
+                if (!Roots.SequenceEqual(roots))
+                {
+                    _findAgain = true;
+                    continue;
+                }
                 // Una proposta già mostrata resta com'è: l'utente può averne cambiato la categoria.
                 var old = Pending.ToDictionary(p => p.Source, StringComparer.OrdinalIgnoreCase);
-                var next = found.Select(f => old.TryGetValue(f.Source, out var p) && p.Note == NoteFor(f.Info) ? p : ToProposal(f)).ToList();
+                var next = found.Select(f => old.TryGetValue(f.Source, out var p) && p.Note == NoteFor(f.Info) && Roots.Contains(p.Root) ? p : ToProposal(f)).ToList();
                 if (!next.SequenceEqual(Pending))
                 {
                     Pending.Clear();
@@ -322,40 +459,45 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         }
     }
 
-    private (List<Found> Items, bool Waiting) Collect(string root, IReadOnlyList<Project> projects, IReadOnlyList<string> used, IReadOnlyList<string> archives, List<string> folders,
+    private (List<Found> Items, bool Waiting) Collect(IReadOnlyList<RootSnapshot> roots, string primary, IReadOnlyList<string> used, List<string> folders,
         Dictionary<string, ProjectMetadata> pages)
     {
         var items = new List<Found>();
         var waiting = false;
-        foreach (var archive in archives.Where(File.Exists))
-            Try(archive, () =>
-            {
-                if (!Inbox.IsReady(archive)) waiting = true;
-                else if (ProjectImporter.HasModels(archive)) Add(archive);
-            });
-        // Cartelle messe direttamente nella libreria e mai salvate: manca solo la categoria.
-        foreach (var project in projects.Where(p => p is { IsLoose: false, Category: "", Metadata.Name: null, RelativePath.Length: > 0 }))
-            Try(Path.Combine(root, project.RelativePath), () => Add(Path.Combine(root, project.RelativePath), project));
-        foreach (var file in projects.Where(p => p.RelativePath.Length == 0).SelectMany(p => p.Models).Select(m => Path.Combine(root, m.RelativePath)).Where(File.Exists))
-            Try(file, () => Add(file));
+        foreach (var (root, projects, archives) in roots)
+        {
+            foreach (var archive in archives.Where(File.Exists))
+                Try(archive, () =>
+                {
+                    if (!Inbox.IsReady(archive)) waiting = true;
+                    else if (ProjectImporter.HasModels(archive)) Add(root, archive);
+                });
+            // Cartelle messe direttamente nella libreria e mai salvate: manca solo la categoria.
+            foreach (var project in projects.Where(p => p is { IsLoose: false, Category: "", Metadata.Name: null, RelativePath.Length: > 0 }))
+                Try(Path.Combine(root, project.RelativePath), () => Add(root, Path.Combine(root, project.RelativePath), project));
+            foreach (var file in projects.Where(p => p.RelativePath.Length == 0).SelectMany(p => p.Models).Select(m => Path.Combine(root, m.RelativePath)).Where(File.Exists))
+                Try(file, () => Add(root, file));
+        }
+        // Cartelle analizzate e download del browser: una sola proposta, verso la prima cartella della libreria.
         foreach (var folder in folders)
         {
             Inbox.Result result;
             try { result = _inbox.Find(folder); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
             waiting |= result.Waiting;
-            foreach (var item in result.Items.Where(i => !ProjectImporter.IsInside(root, i) && !ProjectImporter.IsInside(i, root))) Try(item, () => Add(item));
+            foreach (var item in result.Items.Where(i => !roots.Any(r => ProjectImporter.IsInside(r.Root, i) || ProjectImporter.IsInside(i, r.Root)))) Try(item, () => Add(primary, item));
         }
         if (Directory.Exists(_browserDownloads))
             foreach (var file in Directory.EnumerateFiles(_browserDownloads, "*", SearchOption.AllDirectories).Where(f => FileKinds.Of(f) is FileKind.Model or FileKind.Source || (f.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && Inbox.IsReady(f))))
-                Try(file, () => Add(file, temporary: true));
+                Try(file, () => Add(primary, file, temporary: true));
         return (items, waiting);
 
-        void Add(string source, Project? inLibrary = null, bool temporary = false)
+        void Add(string root, string source, Project? inLibrary = null, bool temporary = false)
         {
             if (_inbox.IsSeen(source) || items.Any(i => i.Source.Equals(source, StringComparison.OrdinalIgnoreCase))) return;
             var extra = pages.GetValueOrDefault(source);
-            items.Add(new Found(source, ProjectImporter.Inspect(root, source, inLibrary is null ? projects : [], used, extra), extra, inLibrary, temporary));
+            var projects = roots.First(r => r.Root.Equals(root, StringComparison.OrdinalIgnoreCase)).Projects;
+            items.Add(new Found(root, source, ProjectImporter.Inspect(root, source, inLibrary is null ? projects : [], used, extra), extra, inLibrary, temporary));
         }
 
         static void Try(string source, Action action)
@@ -369,7 +511,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     private static ImportProposal ToProposal(Found f) => new()
     {
-        Source = f.Source, Name = f.Info.Name, Author = f.Info.Author ?? "", Note = NoteFor(f.Info), Category = CategoryCatalog.TitleOf(f.Info.Category), Extra = f.Extra, InLibrary = f.InLibrary, IsTemporary = f.IsTemporary,
+        Source = f.Source, Name = f.Info.Name, Author = f.Info.Author ?? "", Note = NoteFor(f.Info), Category = CategoryCatalog.TitleOf(f.Info.Category), Extra = f.Extra, InLibrary = f.InLibrary, IsTemporary = f.IsTemporary, Root = f.Root,
     };
 
     private void PendingChanged()
@@ -412,7 +554,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         await FindNewAsync();
         while (_finding) await Task.Delay(100);
         var item = Pending.FirstOrDefault(p => p.Source.Equals(file, StringComparison.OrdinalIgnoreCase));
-        if (item is null) _status.Message = Root is null ? "Scegli prima la cartella di lavoro: il download resta in attesa." : $"{Path.GetFileName(file)}: nessun modello 3D riconosciuto.";
+        if (item is null) _status.Message = Root is null ? "Aggiungi prima una cartella alla libreria: il download resta in attesa." : $"{Path.GetFileName(file)}: nessun modello 3D riconosciuto.";
         else await ReviewAsync([item], recycle: true);
     }
 
@@ -421,7 +563,11 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private async Task ReviewAsync(IReadOnlyList<ImportProposal> items, bool recycle)
     {
         if (items.Count == 0) return;
-        foreach (var item in items) item.Categories = Categories;
+        foreach (var item in items)
+        {
+            item.Categories = Categories;
+            item.RootChoices = [.. Roots];
+        }
         var dialog = new Views.ImportDialog(items, recycle) { Owner = Application.Current.MainWindow };
         if ((Views.ImportDialog.ShowHook is { } hook ? hook(dialog) : dialog.ShowDialog()) == true) await ApplyAsync(dialog.Selected, dialog.MoveToRecycleBin);
         else PendingChanged();
@@ -429,7 +575,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     private async Task ApplyAsync(IReadOnlyList<ImportProposal> items, bool recycle)
     {
-        if (Root is not { } root || items.Count == 0) return;
+        if (Root is not { } primary || items.Count == 0) return;
         // Un progetto già nella libreria cambia cartella: il pannello aperto potrebbe essere il suo.
         if (items.Any(i => i.InLibrary is not null) && !await ConfirmLeaveAsync()) return;
         var done = new List<string>();
@@ -442,7 +588,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
                 _status.Message = $"Importazione di {item.Name}…";
                 try
                 {
-                    done.Add(await Task.Run(() => ApplyOne(root, item, recycle)));
+                    done.Add(await Task.Run(() => ApplyOne(item.Root.Length > 0 ? item.Root : primary, item, recycle)));
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
                 {
@@ -491,6 +637,40 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* cartella aperta altrove: resta vuota, non è un errore */ }
     }
 
+    /// <summary>Elimina un progetto: nel Cestino o definitivamente. La scelta e la conferma sono di chi chiama.</summary>
+    public async Task DeleteProjectAsync(Project project, bool permanent)
+    {
+        StopPreviews();
+        var name = project.Name;
+        await RunExclusiveAsync(() => _status.RunAsync("Eliminazione…", () => Task.Run(() =>
+        {
+            // I file sciolti condividono la cartella con altri progetti: si eliminano solo i loro file, mai la cartella intera.
+            if (project.IsLoose)
+            {
+                foreach (var file in project.Files)
+                {
+                    var path = Path.Combine(project.Root, project.RelativePath, file.RelativePath);
+                    if (permanent) File.Delete(path);
+                    else RecycleBin.Send(path);
+                }
+                if (project.RelativePath.Length > 0) RemoveIfEmpty(project.Root, Path.Combine(project.Root, project.RelativePath));
+            }
+            else
+            {
+                var folder = Path.Combine(project.Root, project.RelativePath);
+                if (permanent) Directory.Delete(folder, recursive: true);
+                else RecycleBin.Send(folder);
+            }
+        })));
+        if (Detail is { } detail && SamePlace(detail.Project, project))
+        {
+            SelectedCard = null;
+            CloseDetail();
+        }
+        await RefreshAsync();
+        _status.Message = permanent ? $"Eliminato definitivamente: {name}." : $"Spostato nel Cestino: {name}.";
+    }
+
     /// <summary>Esegue una modifica ai file della libreria da sola e con la sorveglianza sospesa.</summary>
     public async Task RunExclusiveAsync(Func<Task> action)
     {
@@ -509,12 +689,18 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     private static ProjectCard ToCard(Project project) => new(project, ProjectCard.Sign(project));
 
+    // Con più cartelle lo stesso percorso relativo può esistere due volte: l'identità è cartella + percorso.
+    private static string Key(Project project) => project.Root + "\0" + project.RelativePath;
+
+    private static bool SamePlace(Project a, Project b) =>
+        a.Root.Equals(b.Root, StringComparison.OrdinalIgnoreCase) && a.RelativePath.Equals(b.RelativePath, StringComparison.OrdinalIgnoreCase);
+
     private void Show(List<ProjectCard> fresh)
     {
         // Le schede invariate restano, così selezione, immagini e scorrimento non cambiano.
-        var old = Cards.ToDictionary(c => c.Project.RelativePath, StringComparer.OrdinalIgnoreCase);
-        var selected = SelectedCard?.Project.RelativePath;
-        var next = fresh.Select(c => old.TryGetValue(c.Project.RelativePath, out var o) && o.Signature == c.Signature ? o : c).ToList();
+        var old = Cards.ToDictionary(c => Key(c.Project), StringComparer.OrdinalIgnoreCase);
+        var selected = SelectedCard is { } current ? Key(current.Project) : null;
+        var next = fresh.Select(c => old.TryGetValue(Key(c.Project), out var o) && o.Signature == c.Signature ? o : c).ToList();
         if (!next.SequenceEqual(Cards))
         {
             // Svuotare la lista azzera la selezione: il dettaglio si aggiorna solo alla fine, se serve.
@@ -522,7 +708,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             _updating = true;
             Cards.Clear();
             foreach (var card in next) Cards.Add(card);
-            var target = selected is null ? null : Cards.FirstOrDefault(c => c.Project.RelativePath.Equals(selected, StringComparison.OrdinalIgnoreCase));
+            var target = selected is null ? null : Cards.FirstOrDefault(c => Key(c.Project).Equals(selected, StringComparison.OrdinalIgnoreCase));
             _updating = target is not null && (ReferenceEquals(target, previous) || Detail is { IsDirty: true } || Detail?.IsSameProject(target) == true);
             SelectedCard = target;
             _updating = false;
@@ -550,6 +736,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         var nodes = new Dictionary<string, TreeNode>(StringComparer.OrdinalIgnoreCase);
         foreach (var path in CategoryPaths) Node(path);
         var repeated = Cards.GroupBy(c => c.Project.Name, StringComparer.CurrentCultureIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
+        var many = Roots.Count > 1;
         foreach (var card in Cards.OrderBy(c => c.Project.Name, StringComparer.CurrentCultureIgnoreCase))
         {
             var p = card.Project;
@@ -557,8 +744,10 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             for (var path = p.Category; path.Length > 0; path = Path.GetDirectoryName(path) ?? "") Node(path).Count++;
             if (p.Category.Length == 0) parent.Count++;
             (CategoryCatalog.Contains(p.Category) ? site : personal).Count++;
-            // L'autore distingue i progetti con lo stesso nome.
-            parent.Children.Add(new TreeNode(NodeKind.Project, repeated.Contains(p.Name) && p.Metadata.Author is { Length: > 0 } author ? $"{p.Name} · {author}" : p.Name, p.RelativePath));
+            // L'autore distingue i progetti con lo stesso nome; la cartella distingue i file sciolti di ogni radice.
+            var label = repeated.Contains(p.Name) && p.Metadata.Author is { Length: > 0 } author ? $"{p.Name} · {author}" : p.Name;
+            if (many && p.IsLoose) label += $" · {Labels.RootLabel(p.Root)}";
+            parent.Children.Add(new TreeNode(NodeKind.Project, label, p.RelativePath) { Root = p.Root });
         }
         if (_node is not null)
         {
@@ -606,7 +795,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         RemoveCategoryCommand.NotifyCanExecuteChanged();
         if (same) return;
         ApplyFilter();
-        if (node.Kind == NodeKind.Project) SelectedCard = Cards.FirstOrDefault(c => c.Project.RelativePath.Equals(node.Path, StringComparison.OrdinalIgnoreCase));
+        if (node.Kind == NodeKind.Project) SelectedCard = FindCard(node.Root, node.Path);
     }
 
     [RelayCommand]
@@ -614,7 +803,10 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     {
         if (Root is not { } root) return;
         var start = _node is { Kind: NodeKind.Category, Path.Length: > 0 } ? CategoryCatalog.TitleOf(_node.Path) + "\\" : "";
-        var dialog = new Views.CategoryDialog("Nuova categoria", "Scegli una categoria di Thingiverse o scrivine una tua. Usa \\ per le sottocategorie.", "Crea", start, Categories) { Owner = Application.Current.MainWindow };
+        var text = Roots.Count > 1
+            ? $"Scegli una categoria di Thingiverse o scrivine una tua. Usa \\ per le sottocategorie. Verrà creata in «{Labels.RootLabel(root)}»."
+            : "Scegli una categoria di Thingiverse o scrivine una tua. Usa \\ per le sottocategorie.";
+        var dialog = new Views.CategoryDialog("Nuova categoria", text, "Crea", start, Categories) { Owner = Application.Current.MainWindow };
         if ((Views.CategoryDialog.ShowHook is { } hook ? hook(dialog) : dialog.ShowDialog()) != true) return;
         var name = dialog.Category; // si legge qui: la modifica gira su un altro thread
         await ChangeCategoriesAsync(() => $"Categoria creata: {Labels.Category(CategoryFolders.Create(root, name))}.");
@@ -625,22 +817,34 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanChangeCategory))]
     private async Task RenameCategoryAsync()
     {
-        if (Root is not { } root || _node is not { } node) return;
+        if (!HasRoot || _node is not { } node) return;
         var dialog = new Views.CategoryDialog("Rinomina categoria", $"Nuovo nome per «{node.Label}». I progetti al suo interno si spostano con la cartella.", "Rinomina", CategoryCatalog.TitleOf(node.Path), Categories) { Owner = Application.Current.MainWindow };
         if ((Views.CategoryDialog.ShowHook is { } hook ? hook(dialog) : dialog.ShowDialog()) != true) return;
         var name = dialog.Category;
         if (!await ConfirmLeaveAsync()) return;
         StopPreviews();
-        await ChangeCategoriesAsync(() => $"Categoria rinominata: {Labels.Category(CategoryFolders.Rename(root, node.Path, name, LibraryScanner.Scan(root).Projects))}.");
+        // La categoria è unificata: si rinomina in ogni cartella della libreria che la contiene.
+        await ChangeCategoriesAsync(() =>
+        {
+            var clean = "";
+            foreach (var r in Roots.ToList())
+            {
+                var projects = LibraryScanner.Scan(r).Projects;
+                if (!Directory.Exists(Path.Combine(r, node.Path)) && !projects.Any(p => p.Metadata.Category is { } c && CategoryFolders.IsIn(c, node.Path))) continue;
+                clean = CategoryFolders.Rename(r, node.Path, name, projects);
+            }
+            return clean.Length == 0 ? "" : $"Categoria rinominata: {Labels.Category(clean)}.";
+        });
     }
 
     [RelayCommand(CanExecute = nameof(CanChangeCategory))]
     private async Task RemoveCategoryAsync()
     {
-        if (Root is not { } root || _node is not { } node) return;
+        if (!HasRoot || _node is not { } node) return;
         await ChangeCategoriesAsync(() =>
         {
-            CategoryFolders.Remove(root, node.Path);
+            foreach (var r in Roots.ToList())
+                if (Directory.Exists(Path.Combine(r, node.Path))) CategoryFolders.Remove(r, node.Path);
             return $"Categoria tolta: {node.Label}.";
         });
     }
@@ -657,19 +861,20 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private bool Matches(ProjectCard card)
     {
         var p = card.Project;
+        if (RootFilter.Length > 0 && !p.Root.Equals(RootFilter, StringComparison.OrdinalIgnoreCase)) return false;
         var inNode = _node?.Kind switch
         {
             NodeKind.Favorites => p.Metadata.Favorite,
             NodeKind.Section => CategoryCatalog.Contains(p.Category) == (_node.Label == SiteSection),
             NodeKind.Category => _node.Path.Length == 0 ? card.Category.Length == 0 : CategoryFolders.IsIn(card.Category, NameNormalizer.SnakePath(_node.Path)),
-            NodeKind.Project => p.RelativePath.Equals(_node.Path, StringComparison.OrdinalIgnoreCase),
+            NodeKind.Project => p.Root.Equals(_node.Root, StringComparison.OrdinalIgnoreCase) && p.RelativePath.Equals(_node.Path, StringComparison.OrdinalIgnoreCase),
             _ => true,
         };
         if (!inNode) return false;
         foreach (var word in SearchText.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
             bool Has(string? text) => text?.Contains(word, StringComparison.CurrentCultureIgnoreCase) == true;
-            if (!(Has(p.Name) || Has(p.RelativePath) || Has(p.Category) || Has(CategoryCatalog.TitleOf(p.Category)) || Has(p.Metadata.ThingCode) || Has(p.Metadata.Author) || Has(p.Metadata.Notes)
+            if (!(Has(p.Name) || Has(p.RelativePath) || Has(p.Root) || Has(p.Category) || Has(CategoryCatalog.TitleOf(p.Category)) || Has(p.Metadata.ThingCode) || Has(p.Metadata.Author) || Has(p.Metadata.Notes)
                 || p.Metadata.Tags.Any(Has) || p.Files.Any(f => Has(f.RelativePath)))) return false;
         }
         return true;
@@ -682,10 +887,11 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         Summary = count == Cards.Count ? Labels.Projects(count) : $"{count} di {Labels.Projects(Cards.Count)}";
         (IsFilteredEmpty, IsLibraryEmpty) = (count == 0 && Cards.Count > 0, Cards.Count == 0 && _isScanned);
         // Il filtro azzera la selezione: quando la scheda aperta torna visibile si riseleziona.
-        if (SelectedCard is null && Detail is { } open && FindCard(open.Project.RelativePath) is { } card && Matches(card)) Select(card);
+        if (SelectedCard is null && Detail is { } open && FindCard(open.Project.Root, open.Project.RelativePath) is { } card && Matches(card)) Select(card);
     }
 
-    private ProjectCard? FindCard(string path) => Cards.FirstOrDefault(c => c.Project.RelativePath.Equals(path, StringComparison.OrdinalIgnoreCase));
+    private ProjectCard? FindCard(string root, string path) =>
+        Cards.FirstOrDefault(c => c.Project.Root.Equals(root, StringComparison.OrdinalIgnoreCase) && c.Project.RelativePath.Equals(path, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Cambia la selezione senza aprire il progetto.</summary>
     private void Select(ProjectCard? card)
@@ -711,26 +917,25 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     {
         if (_updating || _asking) return;
         // Il filtro può togliere la scheda dalla vista: il dettaglio aperto resta visibile.
-        if (value is null && Detail is not null && Cards.Any(c => c.Project.RelativePath == Detail.Project.RelativePath)) return;
+        if (value is null && Detail is not null && Cards.Any(c => SamePlace(c.Project, Detail.Project))) return;
         if (value is not null && Detail is { IsDirty: true } edited)
         {
             // La domanda arriva a selezione conclusa: un dialogo dentro il clic bloccherebbe la lista.
-            var path = value.Project.RelativePath;
-            if (!path.Equals(edited.Project.RelativePath, StringComparison.OrdinalIgnoreCase)) _ui.Post(_ => _ = LeaveForAsync(path), null);
+            if (!SamePlace(value.Project, edited.Project)) _ui.Post(_ => _ = LeaveForAsync(value), null);
             return;
         }
         OpenDetail(value);
     }
 
-    private async Task LeaveForAsync(string path)
+    private async Task LeaveForAsync(ProjectCard card)
     {
         if (await ConfirmLeaveAsync())
         {
-            if (FindCard(path) is not { } next) return;
+            if (FindCard(card.Project.Root, card.Project.RelativePath) is not { } next) return;
             Select(next);
             OpenDetail(next);
         }
-        else if (Detail is { } open) Select(FindCard(open.Project.RelativePath));
+        else if (Detail is { } open) Select(FindCard(open.Project.Root, open.Project.RelativePath));
     }
 
     /// <summary>Chiede cosa fare delle modifiche non salvate. Falso se l'utente annulla o il salvataggio non riesce.</summary>
@@ -745,7 +950,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         if (answer is null) return false;
         if (answer == false)
         {
-            OpenDetail(FindCard(detail.Project.RelativePath));
+            OpenDetail(FindCard(detail.Project.Root, detail.Project.RelativePath));
             return true;
         }
         await detail.SaveCommand.ExecuteAsync(null);
@@ -754,9 +959,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
 
     private void OpenDetail(ProjectCard? value)
     {
-        var file = Detail is { } d && d.Project.RelativePath == value?.Project.RelativePath ? d.SelectedFile?.RelativePath : null;
+        var file = Detail is { } d && value is not null && SamePlace(d.Project, value.Project) ? d.SelectedFile?.RelativePath : null;
         Detail?.Dispose();
-        Detail = value is null || Root is null ? null : new DetailViewModel(Root, value.Project, file, this, _previews, _slicer, _status);
+        Detail = value is null ? null : new DetailViewModel(value.Project.Root, value.Project, file, this, _previews, _slicer, _status);
     }
 
     private void CloseDetail()
@@ -765,14 +970,14 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         Detail = null;
     }
 
-    private void StartPreviews(string root, CancellationToken lifetime)
+    private void StartPreviews(CancellationToken lifetime)
     {
         StopPreviews();
         var run = _previewRun = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
-        _ = CreatePreviewsAsync(root, [.. Cards], run.Token);
+        _ = CreatePreviewsAsync([.. Cards], run.Token);
     }
 
-    private async Task CreatePreviewsAsync(string root, List<ProjectCard> cards, CancellationToken ct)
+    private async Task CreatePreviewsAsync(List<ProjectCard> cards, CancellationToken ct)
     {
         // Prima una miniatura per scheda, poi tutti gli altri modelli.
         var width = ThumbnailPixels;
@@ -797,7 +1002,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         }
         catch (OperationCanceledException) { }
 
-        string FullPath(ProjectCard c, ProjectFile f) => Path.Combine(root, c.Project.RelativePath, f.RelativePath);
+        string FullPath(ProjectCard c, ProjectFile f) => Path.Combine(c.Project.Root, c.Project.RelativePath, f.RelativePath);
     }
 
     /// <summary>Interrompe le anteprime, che altrimenti leggerebbero file in movimento.</summary>
@@ -818,16 +1023,16 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     {
         if (Root is not { } root)
         {
-            _status.Message = "Scegli prima la cartella di lavoro.";
+            _status.Message = "Aggiungi prima una cartella alla libreria.";
             return;
         }
-        var (projects, used) = (Projects, UsedCategories);
+        var (projects, used) = (ProjectsIn(root), UsedCategories);
         var problems = new List<string>();
         var items = await Task.Run(() => sources.Select(source =>
         {
             try
             {
-                return ToProposal(new Found(source, ProjectImporter.Inspect(root, source, projects, used)));
+                return ToProposal(new Found(root, source, ProjectImporter.Inspect(root, source, projects, used)));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
             {
@@ -865,7 +1070,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         var dialog = new OpenFolderDialog { Title = "Scegli una cartella in cui cercare nuovi progetti" };
         if (dialog.ShowDialog() != true) return;
         var folder = dialog.FolderName;
-        if (Root is { } root && ProjectImporter.IsInside(folder, root)) _status.Message = "Questa cartella fa già parte della libreria.";
+        if (Roots.Any(r => ProjectImporter.IsInside(folder, r))) _status.Message = "Questa cartella fa già parte della libreria.";
         else if (WatchedFolders.Contains(folder, StringComparer.OrdinalIgnoreCase)) _status.Message = "Questa cartella è già nell'elenco.";
         else
         {
@@ -893,7 +1098,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _rootLifetime.Cancel();
-        _watcher?.Dispose();
+        foreach (var watcher in _watchers.Values) watcher.Dispose();
         foreach (var watcher in _folderWatchers) watcher.Dispose();
         Detail?.Dispose();
     }

@@ -13,10 +13,16 @@
         </Grid.RowDefinitions>
         <StackPanel Margin="4,0,4,8">
             <TextBlock Style="{StaticResource Heading}" Text="{Binding Project.Name}" ToolTip="{Binding Project.Name}" MaxHeight="48" TextTrimming="CharacterEllipsis" />
-            <TextBlock Text="{Binding VariantsLabel}" Style="{StaticResource Secondary}" Margin="0,2,0,6" />
+            <TextBlock Text="{Binding VariantsLabel}" Style="{StaticResource Secondary}" Margin="0,2,0,2" />
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                <TextBlock Text="{Binding CategoryLabel}" Style="{StaticResource Secondary}" ToolTip="{Binding Folder}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding OriginLabel, StringFormat=' · {0}'}" Style="{StaticResource Secondary}" ToolTip="{Binding Folder}"
+                           Visibility="{Binding Library.HasManyRoots, Converter={StaticResource BoolToVisible}}" />
+            </StackPanel>
             <WrapPanel>
                 <Button Style="{DynamicResource AccentButtonStyle}" Content="Apri nello slicer" Command="{Binding OpenSlicerCommand}" Margin="0,0,8,0" />
                 <Button Content="Apri cartella" Command="{Binding OpenFolderCommand}" Margin="0,0,8,0" />
+                <Button Content="Elimina…" Command="{Binding DeleteCommand}" Margin="0,0,8,0" ToolTip="Sposta nel Cestino oppure elimina definitivamente dal disco" />
                 <CheckBox Content="Preferito" IsChecked="{Binding Favorite}" MinWidth="0" VerticalAlignment="Center" ToolTip="Si salva subito" />
             </WrapPanel>
         </StackPanel>

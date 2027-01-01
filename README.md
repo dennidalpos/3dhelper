@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Keep your 3D printing projects in order.</strong><br />
-  A Windows app that indexes a folder of STL, 3MF and OBJ files, shows previews and photos, and proposes a category for every new download.
+  A Windows app that indexes your folders of STL, 3MF and OBJ files, shows previews and photos, and proposes a category for every new download.
 </p>
 
 <p align="center">
@@ -26,15 +26,17 @@
 
 ## Features
 
-- **Library:** category tree with your own categories and the Thingiverse ones, adjustable thumbnails, and search by name, author, Thingiverse code, notes or file. Each card shows the preview, file name, author, number of models and Thingiverse code.
-- **Project details:** the **Scheda** tab holds only title, category, author, code, license and notes. If you leave a project with unsaved edits, the app asks whether to save them. **Preferito** (favorite) is saved as soon as you click it.
+- **Library:** category tree with your own categories and the Thingiverse ones, adjustable thumbnails, and search by name, author, Thingiverse code, notes or file. Each card shows the preview, file name, author, number of models, category and Thingiverse code.
+- **Folders:** the library holds one or more independent folders, shown together. The **Cartelle** button in the toolbar adds, removes or opens them; a filter shows one folder at a time, and with more than one folder each card says which one it comes from. Adding a folder reads it without touching it, then proposes to normalize it. Removing a folder never deletes files. Categories merge across folders; renaming one renames it in every folder that has it. Each folder keeps its own scan, watch and reorganization, and a disconnected folder doesn't block the others.
+- **Project details:** the category and the origin folder are shown above the buttons. The **Scheda** tab holds only title, category, author, code, license and notes. If you leave a project with unsaved edits, the app asks whether to save them. **Preferito** (favorite) is saved as soon as you click it.
+- **Delete:** **Elimina…** moves a project to the Recycle Bin, or deletes it permanently after a second, explicit confirmation. Loose files and **Varie** folders delete only their own files, never the projects next to them.
 - **3D viewer:** right-drag rotates, middle-drag or Shift+right-drag pans, the wheel zooms, and a click on the cube changes the view. Arrow keys, + and − and Home work too.
 - **Slicer:** the app finds the installed slicers and asks which one to use the first time you open a model. If there are none, pick a program or open the official download page of a popular one.
 - **Variants and photos:** models and photos of a project share one strip. Click a model for the 3D viewer, or a photo to see it large. Text files open in the app too.
 - **Previews:** four views of each STL, 3MF and OBJ, rendered in the background.
-- **New downloads:** choose the folders to watch. When a ZIP, a model or a project folder arrives there, or in the library, the app proposes a category. Nothing is imported until you confirm. If the project already exists, only the missing files are added.
+- **New downloads:** choose the folders to watch. When a ZIP, a model or a project folder arrives there, or in the library, the app proposes a category. Nothing is imported until you confirm. If the project already exists, only the missing files are added. The first library folder is the default destination; with more than one, the import dialog lets you choose the destination per item.
 - **Thingiverse:** browse and search the site in a built-in browser. Your downloads go straight to the category confirmation. The browser can remember your password, and you stay signed in until you choose **Disconnetti**. The badge is a dot: green means signed in, yellow signed out, red a check to complete, grey not known yet.
-- **Reorganize:** shows where every file will go, applies only what you confirm, and can be undone. It can also propose the Thingiverse category for each existing project.
+- **Reorganize:** shows where every file will go, applies only what you confirm, and can be undone. It works on one folder at a time and never moves files across folders. It can also propose the Thingiverse category for each existing project.
 - **File names:** **Riordina** and new imports use `snake_case` for files, projects and categories. The readable title stays in the project's details. OBJ files with materials, and SCAD scripts when a project has more than one, keep their names because they may refer to each other.
 - **Your categories:** create, rename and, when empty, remove them from the app.
 - **Manual import:** ZIPs, models and folders, also by drag and drop.
@@ -45,12 +47,12 @@ The interface and the category names are in Italian only. Categories come from t
 ## Getting started
 
 1. Download the setup from the [latest release](https://github.com/dennidalpos/3dhelper/releases/latest). It includes .NET and installs for the current user, without administrator rights. It isn't code-signed, so SmartScreen may warn you: choose **More info → Run anyway**.
-2. Start 3dhelper and choose the folder that holds your projects.
+2. Start 3dhelper and choose a folder that holds your projects. Add more anytime from **Cartelle**, in the toolbar or in **Impostazioni**.
 3. Open **Riordina** to review the proposed order. Nothing moves until you confirm.
 
 To have new downloads proposed automatically, add your download folder in **Impostazioni → Cartelle analizzate**. After you confirm an import, the original goes to the Recycle Bin; you can turn this off.
 
-To update, close the app and run the new setup: your data stays. Coming from 0.2, ZIPs are no longer extracted on their own, and your earlier categories stay as personal ones until you choose **Riordina → Proponi categorie Thingiverse**. The old Thingiverse token is unused: you can delete `3dhelper/thingiverse` from Windows Credential Manager.
+To update, close the app and run the new setup: your data stays. Coming from a single-folder version, your folder becomes the first library folder automatically. Coming from 0.2, ZIPs are no longer extracted on their own, and your earlier categories stay as personal ones until you choose **Riordina → Proponi categorie Thingiverse**. The old Thingiverse token is unused: you can delete `3dhelper/thingiverse` from Windows Credential Manager.
 
 A reorganized project looks like this:
 
@@ -84,7 +86,7 @@ With Inno Setup 7 installed, `./build/build-installer.ps1` creates the setup in 
 
 Set `THREEDHELPER_DATA` to keep the app data in another folder while testing. That folder has its own browser profile, so the Thingiverse sign-in is separate too.
 
-View-model tests cover status messages, unsaved edits, favorites, filters, new-file proposals and categories. `tools/check-shutdown.ps1` and `tools/check-memory.ps1` are repeatable UI Automation checks for app shutdown and memory. Rendering, the 3D viewer, photos and the Thingiverse browser are still checked by hand.
+View-model tests cover status messages, unsaved edits, favorites, filters, new-file proposals, categories, multiple folders (adoption, per-folder reorganization, import destination, removal) and project deletion. `tools/check-shutdown.ps1` and `tools/check-memory.ps1` are repeatable UI Automation checks for app shutdown and memory. Rendering, the 3D viewer, photos and the Thingiverse browser are still checked by hand.
 
 ## Known limits
 
@@ -96,6 +98,9 @@ View-model tests cover status messages, unsaved edits, favorites, filters, new-f
 - An import can't be undone from **Riordina**: delete the project and, if needed, restore the ZIP from the Recycle Bin.
 - Undoing a reorganization only finds files that are still in the library.
 - The proposed category can be wrong: correct it in the project's **Scheda** tab, then use **Riordina**.
+- The same project in two folders appears twice: duplicates across folders are not detected automatically.
+- Deletion works per project, not per single file.
+- A disconnected folder is reported and its projects stay hidden until the folder is back.
 
 ## License
 

@@ -9,6 +9,7 @@ using ThreeDHelper.Core.Library;
 using ThreeDHelper.Infrastructure;
 using ThreeDHelper.Infrastructure.Library;
 using ThreeDHelper.Infrastructure.Previews;
+using ThreeDHelper.Ui.Controls;
 
 namespace ThreeDHelper.Ui.ViewModels;
 
@@ -73,6 +74,10 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
 
     public Project Project { get; }
     public string Folder => Path.Combine(_root, Project.RelativePath);
+    /// <summary>Categoria salvata del progetto, in formato leggibile.</summary>
+    public string CategoryLabel => Labels.Category(Project.Category);
+    /// <summary>Cartella della libreria da cui viene il progetto.</summary>
+    public string OriginLabel => Labels.RootLabel(_root);
     public IReadOnlyList<ProjectFile> Models { get; }
     public IReadOnlyList<ProjectFile> Photos { get; }
     public IReadOnlyList<VariantTile> Variants { get; }
@@ -332,6 +337,21 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void OpenFolder() => Shell.OpenFolder(Folder);
+
+    /// <summary>Chiede dove eliminare: Cestino (recuperabile) o disco (definitivo, con una seconda conferma).</summary>
+    [RelayCommand]
+    private Task DeleteAsync() => _status.RunAsync(null, async () =>
+    {
+        var files = Labels.Count(Project.Files.Count, "file", "file");
+        var what = Project.RelativePath.Length == 0 ? $"I file sciolti nella cartella principale ({files})" : $"«{Project.Name}» ({files})";
+        var answer = MessageDialog.Ask("Eliminare il progetto",
+            $"{what}.\nSpostare nel Cestino, dove resta recuperabile, oppure eliminare definitivamente dal disco?",
+            "Sposta nel Cestino", "Elimina definitivamente");
+        if (answer is null) return;
+        if (answer == false && MessageDialog.Ask("Elimina definitivamente",
+            $"{what} verrà cancellato dal disco senza passare dal Cestino.\nL'operazione non può essere annullata.", "Elimina definitivamente") != true) return;
+        await _library.DeleteProjectAsync(Project, permanent: answer == false);
+    });
 
     [RelayCommand]
     private void OpenSource()

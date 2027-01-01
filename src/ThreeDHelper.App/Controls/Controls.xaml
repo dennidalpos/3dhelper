@@ -5,6 +5,7 @@
     <BooleanToVisibilityConverter x:Key="BoolToVisible" />
     <v:PresentToVisibleConverter x:Key="PresentToVisible" />
     <v:AbsentToVisibleConverter x:Key="AbsentToVisible" />
+    <v:FolderLabelConverter x:Key="FolderLabel" />
 
     <!-- Le anteprime sono disegnate su questo fondo: resta scuro anche nel tema chiaro. -->
     <Color x:Key="PreviewColor">#FF262A31</Color>

@@ -6,8 +6,8 @@
              xmlns:vm="clr-namespace:ThreeDHelper.Ui.ViewModels">
     <Grid Margin="8">
         <c:EmptyState Visibility="{Binding HasRoot, Converter={StaticResource AbsentToVisible}}" Title="Scegli la cartella dei tuoi progetti 3D"
-                      Text="3dhelper la legge e crea le anteprime. Usa la cartella così com'è: niente si sposta e niente si importa senza la tua conferma."
-                      Action="Scegli cartella…" Command="{Binding ChooseRootCommand}" />
+                      Text="3dhelper la legge e crea le anteprime. Puoi aggiungerne altre in qualsiasi momento dal pulsante Cartelle: niente si sposta e niente si importa senza la tua conferma."
+                      Action="Scegli cartella…" Command="{Binding AddRootCommand}" />
 
         <Grid Visibility="{Binding HasRoot, Converter={StaticResource PresentToVisible}}">
             <Grid.ColumnDefinitions>
@@ -36,7 +36,7 @@
                 </TreeView.ItemContainerStyle>
                 <TreeView.ItemTemplate>
                     <HierarchicalDataTemplate DataType="{x:Type vm:TreeNode}" ItemsSource="{Binding Children}">
-                        <TextBlock Text="{Binding Text}" FontWeight="{Binding Weight}" Opacity="{Binding Opacity}" ToolTip="{Binding Text}" />
+                        <TextBlock Text="{Binding Text}" FontWeight="{Binding Weight}" Opacity="{Binding Opacity}" ToolTip="{Binding Tip}" />
                     </HierarchicalDataTemplate>
                 </TreeView.ItemTemplate>
             </TreeView>
@@ -45,8 +45,11 @@
 
             <DockPanel Grid.Column="2">
                 <DockPanel DockPanel.Dock="Top" Margin="4,0,4,8">
-                    <c:IconButton DockPanel.Dock="Right" Glyph="&#xE72C;" Label="Rileggi la cartella" Command="{Binding RefreshCommand}" Margin="8,0,0,0" />
+                    <c:IconButton DockPanel.Dock="Right" Glyph="&#xE72C;" Label="Rileggi la libreria" Command="{Binding RefreshCommand}" Margin="8,0,0,0" />
                     <Button DockPanel.Dock="Right" Style="{DynamicResource AccentButtonStyle}" Content="Importa…" Command="{Binding ImportFilesCommand}" Margin="8,0,0,0" ToolTip="Puoi anche trascinare ZIP, modelli o cartelle nella finestra" />
+                    <Button DockPanel.Dock="Right" Content="Cartelle" Command="{Binding ManageRootsCommand}" Margin="8,0,0,0" ToolTip="Cartelle della libreria: aggiungi, togli o apri" />
+                    <ComboBox DockPanel.Dock="Right" Width="150" Margin="8,0,0,0" ItemsSource="{Binding RootFilters}" DisplayMemberPath="Label" SelectedValuePath="Path" SelectedValue="{Binding RootFilter}"
+                              Visibility="{Binding HasManyRoots, Converter={StaticResource BoolToVisible}}" ToolTip="Mostra i progetti di una sola cartella" AutomationProperties.Name="Cartella mostrata" />
                     <c:SearchBox Placeholder="Cerca nella libreria" Text="{Binding SearchText, Delay=200}" ToolTip="Cerca per nome, categoria, autore, codice Thingiverse, note o file" />
                 </DockPanel>
                 <DockPanel DockPanel.Dock="Bottom" Margin="6,4,4,0">
@@ -81,7 +84,10 @@
                                             <TextBlock Text="{Binding FileName}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="18" LineStackingStrategy="BlockLineHeight" Height="36" Margin="2,4,2,0" />
                                             <TextBlock Text="{Binding Author}" Style="{StaticResource Secondary}" Margin="2,2,2,0" />
                                             <TextBlock Text="{Binding Models}" Style="{StaticResource Secondary}" Margin="2,0" />
+                                            <TextBlock Text="{Binding CategoryTitle}" Style="{StaticResource Secondary}" Margin="2,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding CategoryTitle}" />
                                             <TextBlock Text="{Binding Code}" Style="{StaticResource Secondary}" Margin="2,0" />
+                                            <TextBlock Text="{Binding Origin}" Style="{StaticResource Secondary}" Margin="2,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Project.Root}"
+                                                       Visibility="{Binding DataContext.HasManyRoots, RelativeSource={RelativeSource AncestorType=ListBox}, Converter={StaticResource BoolToVisible}}" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </Setter.Value>
@@ -104,7 +110,7 @@
                                                                        Visibility="{Binding Project.Metadata.Favorite, Converter={StaticResource BoolToVisible}}" />
                                                             <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis" />
                                                         </DockPanel>
-                                                        <TextBlock Style="{StaticResource Secondary}"><Run Text="{Binding Author, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Models, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Code, Mode=OneWay}" /></TextBlock>
+                                                        <TextBlock Style="{StaticResource Secondary}"><Run Text="{Binding Author, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Models, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding CategoryTitle, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Code, Mode=OneWay}" /></TextBlock>
                                                     </StackPanel>
                                                 </DockPanel>
                                             </DataTemplate>

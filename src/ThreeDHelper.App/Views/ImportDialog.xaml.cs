@@ -12,6 +12,12 @@ public partial class ImportDialog : Window
     {
         InitializeComponent();
         Items.ItemsSource = _items = items;
+        // Con una sola cartella la destinazione è ovvia: la colonna non serve.
+        if (!items.Any(i => i.RootChoices.Count > 1))
+        {
+            ((System.Windows.Controls.GridView)Items.View).Columns.Remove(Destination);
+        }
+        else Width += 170;
         Recycle.IsChecked = recycle;
         // Progetti già nella libreria e download dell'app non lasciano originali da togliere.
         Recycle.Visibility = items.All(i => i.IsTemporary || i.InLibrary is not null) ? Visibility.Collapsed : Visibility.Visible;
