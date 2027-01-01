@@ -14,20 +14,25 @@ $Exe = (Resolve-Path $Exe).Path
 
 # Una scatola STL minima perché il viewer 3D carichi un modello vero.
 function New-BoxStl([string]$Path) {
-    $x, $y, $z = 10.0, 20.0, 30.0
+    # Coordinate piatte (8 vertici x 3) per evitare l'appiattimento degli array annidati di PowerShell.
+    $pts = @(0.0,0.0,0.0, 10.0,0.0,0.0, 0.0,20.0,0.0, 10.0,20.0,0.0, 0.0,0.0,30.0, 10.0,0.0,30.0, 0.0,20.0,30.0, 10.0,20.0,30.0)
     $idx = @(0,2,1, 1,2,3, 4,5,6, 5,7,6, 0,1,4, 1,5,4, 2,6,3, 3,6,7, 0,4,2, 2,4,6, 1,3,5, 3,7,5)
-    $corner = @{}
-    foreach ($i in 0..7) { $corner[$i] = @(($i -band 1) * $x, (($i -shr 1) -band 1) * $y, (($i -shr 2) -band 1) * $z) }
     $fs = [System.IO.File]::Create($Path)
     $w = New-Object System.IO.BinaryWriter($fs)
     $w.Write((New-Object byte[] 80)); $w.Write([uint32]12)
     for ($t = 0; $t -lt 12; $t++) {
-        $a = $corner[$idx[$t*3]]; $b = $corner[$idx[$t*3+1]]; $c = $corner[$idx[$t*3+2]]
-        $u = @($b[0]-$a[0], $b[1]-$a[1], $b[2]-$a[2]); $v = @($c[0]-$a[0], $c[1]-$a[1], $c[2]-$a[2])
-        $n = @($u[1]*$v[2]-$u[2]*$v[1], $u[2]*$v[0]-$u[0]*$v[2], $u[0]*$v[1]-$u[1]*$v[0])
-        $len = [Math]::Sqrt($n[0]*$n[0]+$n[1]*$n[1]+$n[2]*$n[2]); if ($len -eq 0) { $len = 1 }
-        foreach ($k in 0..2) { $w.Write([float]($n[$k]/$len)) }
-        foreach ($p in @($a,$b,$c)) { foreach ($k in 0..2) { $w.Write([float]$p[$k]) } }
+        $ia = $idx[$t*3]*3; $ib = $idx[$t*3+1]*3; $ic = $idx[$t*3+2]*3
+        $ax=$pts[$ia]; $ay=$pts[$ia+1]; $az=$pts[$ia+2]
+        $bx=$pts[$ib]; $by=$pts[$ib+1]; $bz=$pts[$ib+2]
+        $cx=$pts[$ic]; $cy=$pts[$ic+1]; $cz=$pts[$ic+2]
+        $ux=$bx-$ax; $uy=$by-$ay; $uz=$bz-$az
+        $vx=$cx-$ax; $vy=$cy-$ay; $vz=$cz-$az
+        $nx=$uy*$vz-$uz*$vy; $ny=$uz*$vx-$ux*$vz; $nz=$ux*$vy-$uy*$vx
+        $len=[Math]::Sqrt($nx*$nx+$ny*$ny+$nz*$nz); if($len -eq 0){$len=1}
+        $w.Write([float]($nx/$len)); $w.Write([float]($ny/$len)); $w.Write([float]($nz/$len))
+        $w.Write([float]$ax); $w.Write([float]$ay); $w.Write([float]$az)
+        $w.Write([float]$bx); $w.Write([float]$by); $w.Write([float]$bz)
+        $w.Write([float]$cx); $w.Write([float]$cy); $w.Write([float]$cz)
         $w.Write([uint16]0)
     }
     $w.Close()
