@@ -2,7 +2,6 @@ using System.Diagnostics;
 using ThreeDHelper.Infrastructure.Library;
 using ThreeDHelper.Infrastructure.Previews;
 using ThreeDHelper.Infrastructure.Reorganize;
-using Xunit.Abstractions;
 
 namespace ThreeDHelper.Tests;
 
