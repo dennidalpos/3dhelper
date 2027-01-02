@@ -365,16 +365,37 @@ public sealed class ProjectImporter(ImportLimits? limits = null)
             return !candidates.Any(c => Hash(c).AsSpan().SequenceEqual(hash));
         }).ToList();
         var added = new List<string>();
-        foreach (var move in ReorganizePlanner.MapFiles(owner with { RelativePath = "", Files = missing }, "new"))
+        try
         {
-            var wanted = Path.Combine(target, Path.GetRelativePath("new", move.To));
-            var to = wanted;
-            for (var n = 2; File.Exists(to); n++) to = Path.Combine(Path.GetDirectoryName(wanted)!, $"{Path.GetFileNameWithoutExtension(wanted)}_{n}{Path.GetExtension(wanted)}");
-            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-            File.Move(Path.Combine(content, move.From), to);
-            added.Add(Path.GetRelativePath(target, to));
+            foreach (var move in ReorganizePlanner.MapFiles(owner with { RelativePath = "", Files = missing }, "new"))
+            {
+                var wanted = Path.Combine(target, Path.GetRelativePath("new", move.To));
+                var to = wanted;
+                for (var n = 2; Path.Exists(to); n++) to = Path.Combine(Path.GetDirectoryName(wanted)!, $"{Path.GetFileNameWithoutExtension(wanted)}_{n}{Path.GetExtension(wanted)}");
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                File.Move(Path.Combine(content, move.From), to);
+                added.Add(Path.GetRelativePath(target, to));
+            }
+        }
+        catch
+        {
+            RemoveAdded(target, added);
+            throw;
         }
         return new ImportResult(owner.RelativePath, owner.Name, owner.Category, Merged: true, missing.Count) { AddedFiles = added };
+    }
+
+    /// <summary>Toglie da un progetto i file appena aggiunti, quando l'operazione non si è completata. Sono copie: gli originali sono ancora al loro posto.</summary>
+    public static void RemoveAdded(string folder, IReadOnlyList<string> added)
+    {
+        foreach (var relative in added)
+            try
+            {
+                var path = Path.Combine(folder, relative);
+                File.Delete(path);
+                for (var d = Path.GetDirectoryName(path)!; d.Length > folder.Length && !Directory.EnumerateFileSystemEntries(d).Any(); d = Path.GetDirectoryName(d)!) Directory.Delete(d);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* si tolgono almeno gli altri */ }
     }
 
     public static bool IsInside(string path, string parent) =>

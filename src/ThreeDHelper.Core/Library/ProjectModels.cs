@@ -56,6 +56,8 @@ public sealed record Project
     public required IReadOnlyList<ProjectFile> Files { get; init; }
     /// <summary>Vero per i file sciolti in una cartella che contiene altri progetti.</summary>
     public bool IsLoose { get; init; }
+    /// <summary>Vero se la scheda esiste ma in quel momento non si poteva leggere: <see cref="Metadata"/> non contiene i dati dell'utente.</summary>
+    public bool IsMetadataUnreadable { get; init; }
 
     public IEnumerable<ProjectFile> Models => Files.Where(f => f.Kind == FileKind.Model);
 }

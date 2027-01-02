@@ -52,6 +52,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     private int _editVersion;
     private readonly bool _ready;
     private string _saved;
+    private (string Name, string Category, string Author, string License, string Code, string Notes) _shown;
 
     public DetailViewModel(string root, Project project, string? file, LibraryViewModel library, PreviewService previews, SlicerViewModel slicer, StatusViewModel status, bool isAvailable = true)
     {
@@ -69,6 +70,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         Photos = [.. project.Files.Where(f => f.Kind == FileKind.Image)];
         Variants = [.. Models.Concat(Photos).Select(f => new VariantTile(f))];
         _saved = Snapshot;
+        _shown = Fields;
         _ready = true;
         SelectedFile = Variants.FirstOrDefault(v => v.File.RelativePath == file)?.File ?? Variants.FirstOrDefault()?.File;
         Reading = Task.WhenAll(Reading, LoadThumbnailsAsync(_lifetime.Token));
@@ -116,6 +118,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     ];
 
     /// <summary>I campi che si salvano con il pulsante. Preferito si salva da solo.</summary>
+    private (string Name, string Category, string Author, string License, string Code, string Notes) Fields => (Name, Category ?? "", Author, License, Code, Notes);
     private string Snapshot => string.Join('\0', Name, Category, Author, License, Code, Notes);
     public bool IsDirty => Snapshot != _saved;
 
@@ -178,7 +181,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     {
         var favorite = Favorite;
         EnsureFolder();
-        await Task.Run(() => MetadataStore.Write(Folder, (MetadataStore.TryRead(Folder) ?? new ProjectMetadata()) with { Favorite = favorite }));
+        await Task.Run(() => MetadataStore.Write(Folder, (MetadataStore.Load(Folder) ?? new ProjectMetadata()) with { Favorite = favorite }));
         await _library.RescanAsync();
         _status.Message = favorite ? "Aggiunto ai preferiti." : "Tolto dai preferiti.";
     });
@@ -279,7 +282,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
             await UpdateTransformAsync();
         }
         catch (OperationCanceledException) { }
-        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException or OutOfMemoryException)
         {
             ViewerMessage = Infrastructure.Problems.Describe(e);
         }
@@ -335,12 +338,20 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         var path = Path.Combine(Folder, file.RelativePath);
         var stem = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + "_modificato");
         var target = stem + ".stl";
-        for (var n = 2; File.Exists(target); n++) target = $"{stem}_{n}.stl";
+        for (var n = 2; Path.Exists(target); n++) target = $"{stem}_{n}.stl";
         await Task.Run(() =>
         {
             var temp = target + ".tmp";
-            using (var output = File.Create(temp)) StlFormat.WriteBinary(edit.Apply(mesh), output);
-            File.Move(temp, target);
+            try
+            {
+                using (var output = File.Create(temp)) StlFormat.WriteBinary(edit.Apply(mesh), output);
+                File.Move(temp, target);
+            }
+            catch
+            {
+                try { File.Delete(temp); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                throw;
+            }
         });
         _status.Message = $"Creato {Path.GetFileName(target)}. L'originale non è cambiato.";
     });
@@ -355,19 +366,26 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         var saved = Snapshot;
         var category = NameNormalizer.SnakePath(Category ?? "");
         var url = Address;
-        var metadata = Project.Metadata with
+        var (shown, form) = (_shown, Fields);
+        var favorite = Favorite;
+        await Task.Run(() =>
         {
-            Name = Name.Trim().Length == 0 || (Name == Project.Name && Project.Metadata.Name is null) ? Project.Metadata.Name : Name.Trim(),
-            Category = category == NameNormalizer.SnakePath(Project.Category) ? Project.Metadata.Category : category,
-            Author = Empty(Author),
-            License = Empty(License),
-            SourceUrl = Empty(url),
-            SourceConfirmed = url.Length > 0,
-            Notes = Empty(Notes),
-            Favorite = Favorite,
-        };
-        await Task.Run(() => MetadataStore.Write(Folder, metadata));
-        _saved = saved;
+            // Un campo non toccato conserva il valore salvato adesso: quello mostrato può essere vecchio, o vuoto se la scheda non si poteva leggere.
+            var current = MetadataStore.Current(Folder, Project.Metadata);
+            var keepsSource = form.Code == shown.Code && (url.Length == 0 || current.SourceUrl != Project.Metadata.SourceUrl);
+            MetadataStore.Write(Folder, current with
+            {
+                Name = form.Name == shown.Name || form.Name.Trim().Length == 0 ? current.Name : form.Name.Trim(),
+                Category = form.Category == shown.Category || category == NameNormalizer.SnakePath(Project.Category) ? current.Category : category,
+                Author = form.Author == shown.Author ? current.Author : Empty(form.Author),
+                License = form.License == shown.License ? current.License : Empty(form.License),
+                SourceUrl = keepsSource ? current.SourceUrl : Empty(url),
+                SourceConfirmed = keepsSource ? current.SourceConfirmed : url.Length > 0,
+                Notes = form.Notes == shown.Notes ? current.Notes : Empty(form.Notes),
+                Favorite = favorite == Project.Metadata.Favorite ? current.Favorite : favorite,
+            });
+        });
+        (_saved, _shown) = (saved, form);
         DirtyChanged();
         await _library.RefreshAsync();
         _status.Message = "Dati del progetto salvati.";

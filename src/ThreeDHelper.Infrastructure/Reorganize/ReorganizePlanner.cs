@@ -25,6 +25,8 @@ public static class ReorganizePlanner
         var result = new List<PlannedProject>();
         foreach (var (project, clean) in wanted)
         {
+            // Senza la sua scheda nome e categoria sarebbero sbagliati.
+            if (project.IsMetadataUnreadable) continue;
             var desired = clean;
             var target = desired;
             if (!Same(project.RelativePath, desired))

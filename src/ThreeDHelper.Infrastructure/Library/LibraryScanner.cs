@@ -43,28 +43,33 @@ public static class LibraryScanner
                 return [];
             }
 
-            var saved = MetadataStore.TryRead(directory.FullName);
+            ProjectMetadata? saved = null;
+            var isLocked = false;
+            try { saved = MetadataStore.Load(directory.FullName); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { isLocked = true; }
+            // Una scheda che ora non si legge è comunque quella di un progetto salvato.
+            var hasName = isLocked || saved?.Name is not null;
             var before = projects.Count;
             foreach (var child in children)
             {
                 // Dentro un progetto con dati salvati le sottocartelle sono varianti, a meno che contengano altri progetti salvati.
-                if (saved?.IncludeSubfolders == true || FileKinds.IsStandardFolder(child.Name) || (saved?.Name is not null && !HasSavedProjects(child))) Collect(child, own);
+                if (saved?.IncludeSubfolders == true || FileKinds.IsStandardFolder(child.Name) || (hasName && !HasSavedProjects(child))) Collect(child, own);
                 else own.AddRange(Visit(child, Path.Combine(relative, child.Name)));
             }
             archives.AddRange(own.Where(f => f.DirectoryName == directory.FullName && FileKinds.Of(f.Name) == FileKind.Archive).Select(f => f.FullName));
 
-            var isProject = saved is not null || own.Any(f => FileKinds.Of(f.Name) is FileKind.Model or FileKind.Source);
+            var isProject = isLocked || saved is not null || own.Any(f => FileKinds.Of(f.Name) is FileKind.Model or FileKind.Source);
             if (!isProject)
             {
                 if (relative.Length > 0) folders.Add(relative);
                 return own;
             }
 
-            var isLoose = relative.Length == 0 || (projects.Count > before && saved?.Name is null);
+            var isLoose = relative.Length == 0 || (projects.Count > before && !hasName);
             // Gli archivi accanto ad altri progetti sono download da importare, non parte dei file sciolti.
             if (isLoose && relative.Length > 0) folders.Add(relative);
             if (isLoose) own.RemoveAll(f => FileKinds.Of(f.Name) == FileKind.Archive);
-            projects.Add(Build(root, directory, relative, own, saved, isLoose));
+            projects.Add(Build(root, directory, relative, own, saved, isLoose) with { IsMetadataUnreadable = isLocked });
             progress?.Report(projects.Count);
             return [];
         }

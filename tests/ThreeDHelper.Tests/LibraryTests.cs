@@ -220,10 +220,10 @@ public class LibraryTests
         Assert.Equal(["mie", @"mie\sotto", "vuota"], scan.Folders.Order());
         Assert.Throws<IOException>(() => CategoryFolders.Create(temp.Library, @"Mie\Sotto\robot\x"));
         Assert.Throws<IOException>(() => CategoryFolders.Remove(temp.Library, "Mie"));
-        Assert.Throws<IOException>(() => CategoryFolders.Rename(temp.Library, "Mie", "Vuota", scan.Projects));
-        Assert.Throws<IOException>(() => CategoryFolders.Rename(temp.Library, "Mie", @"Mie\Dentro", scan.Projects));
+        Assert.Throws<IOException>(() => CategoryFolders.Rename(temp.Paths, "Mie", "Vuota", [(temp.Library, scan.Projects)]));
+        Assert.Throws<IOException>(() => CategoryFolders.Rename(temp.Paths, "Mie", @"Mie\Dentro", [(temp.Library, scan.Projects)]));
         Assert.Throws<ArgumentException>(() => CategoryFolders.Remove(temp.Library, ""));
-        CategoryFolders.Rename(temp.Library, "Mie", "Nuove", scan.Projects);
+        CategoryFolders.Rename(temp.Paths, "Mie", "Nuove", [(temp.Library, scan.Projects)]);
         var moved = Assert.Single(LibraryScanner.Scan(temp.Library).Projects);
         Assert.Equal((@"nuove\sotto\robot", @"nuove\Sotto", "n", 2), (moved.RelativePath, moved.Category, moved.Metadata.Notes, moved.Files.Count));
         CategoryFolders.Remove(temp.Library, "Vuota");

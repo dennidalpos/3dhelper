@@ -9,6 +9,8 @@ public static class ThreeMfFormat
 {
     private const long MaxModelBytes = 2L << 30;
     private const int MaxDepth = 16;
+    /// <summary>Quanti ne può contenere un STL da 1 GB, il file più grande di cui si crea l'anteprima.</summary>
+    public const int MaxTriangles = 20_000_000;
 
     private sealed class ObjectData
     {
@@ -36,12 +38,14 @@ public static class ThreeMfFormat
         var parts = new Dictionary<string, Part>(StringComparer.OrdinalIgnoreCase);
         var mainPath = Normalize(main.FullName);
         var root = Load(mainPath);
-        var result = new List<Vector3>();
         var scale = Matrix4x4.CreateScale(root.Unit);
-        if (root.Items.Count > 0)
-            foreach (var item in root.Items) Append(mainPath, item, scale, 0);
-        else
-            foreach (var id in root.Objects.Keys) Append(mainPath, new Reference(null, id, Matrix4x4.Identity), scale, 0);
+        var items = root.Items.Count > 0 ? root.Items : [.. root.Objects.Keys.Select(id => new Reference(null, id, Matrix4x4.Identity))];
+        // I componenti si moltiplicano a ogni livello: si conta prima di riservare la memoria.
+        var counts = new Dictionary<(string, string), long>();
+        var total = 0L;
+        foreach (var item in items) total = Add(total, Count(mainPath, item, 0));
+        var result = new List<Vector3>((int)total * 3);
+        foreach (var item in items) Append(mainPath, item, scale, 0);
         return new Mesh([.. result]);
 
         Part Load(string path)
@@ -54,13 +58,31 @@ public static class ThreeMfFormat
             return parts[path] = Parse(s, ct);
         }
 
-        void Append(string path, Reference reference, Matrix4x4 parent, int depth)
+        static long Add(long a, long b) => a + b <= MaxTriangles ? a + b : throw new InvalidDataException($"Il modello 3MF supera {MaxTriangles / 1_000_000} milioni di triangoli.");
+
+        (string Path, ObjectData Data) Find(string path, Reference reference, int depth)
         {
             ct.ThrowIfCancellationRequested();
             if (depth > MaxDepth) throw new InvalidDataException("Componenti 3MF annidati in modo non valido.");
             var target = reference.Path is null ? path : Normalize(reference.Path);
-            if (!Load(target).Objects.TryGetValue(reference.Id, out var data))
-                throw new InvalidDataException("Il file 3MF fa riferimento a un oggetto inesistente.");
+            return Load(target).Objects.TryGetValue(reference.Id, out var data) ? (target, data) : throw new InvalidDataException("Il file 3MF fa riferimento a un oggetto inesistente.");
+        }
+
+        long Count(string path, Reference reference, int depth)
+        {
+            var (target, data) = Find(path, reference, depth);
+            var key = (target.ToUpperInvariant(), reference.Id);
+            if (counts.TryGetValue(key, out var known)) return known;
+            long count = data.Triangles.Count;
+            foreach (var component in data.Components) count = Add(count, Count(target, component, depth + 1));
+            return counts[key] = count;
+        }
+
+        void Append(string path, Reference reference, Matrix4x4 parent, int depth)
+        {
+            var (target, data) = Find(path, reference, depth);
+            // Un oggetto vuoto può comunque ripetersi miliardi di volte.
+            if (counts[(target.ToUpperInvariant(), reference.Id)] == 0) return;
             var matrix = reference.Transform * parent;
             foreach (var (a, b, c) in data.Triangles)
             {
@@ -119,7 +141,7 @@ public static class ThreeMfFormat
         }
         return part;
 
-        float Number(string name) => float.Parse(xml.GetAttribute(name)!, NumberStyles.Float, CultureInfo.InvariantCulture);
+        float Number(string name) => Finite(float.Parse(xml.GetAttribute(name)!, NumberStyles.Float, CultureInfo.InvariantCulture));
         int Index(string name) => int.Parse(xml.GetAttribute(name)!, CultureInfo.InvariantCulture);
 
         Reference ReadReference()
@@ -138,10 +160,12 @@ public static class ThreeMfFormat
     {
         if (string.IsNullOrWhiteSpace(text)) return Matrix4x4.Identity;
         var m = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
-            .Select(x => float.Parse(x, NumberStyles.Float, CultureInfo.InvariantCulture)).ToArray();
+            .Select(x => Finite(float.Parse(x, NumberStyles.Float, CultureInfo.InvariantCulture))).ToArray();
         if (m.Length != 12) throw new InvalidDataException("Trasformazione 3MF non valida.");
         return new Matrix4x4(m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, m[9], m[10], m[11], 1);
     }
+
+    private static float Finite(float value) => float.IsFinite(value) ? value : throw new InvalidDataException("Coordinata non valida nel modello.");
 
     private static string Normalize(string path) => path.Replace('\\', '/').TrimStart('/');
 }

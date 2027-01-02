@@ -168,6 +168,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     private readonly Inbox _inbox;
     private readonly Reorganizer _reorganizer;
     private readonly string _browserDownloads;
+    private readonly AppPaths _paths;
     private readonly UnifyLog _unifyLog;
     private List<(string File, Unification Item)> _unifications = [];
     private readonly Dictionary<string, LibraryWatcher> _watchers = new(StringComparer.OrdinalIgnoreCase);
@@ -186,6 +187,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
     public LibraryViewModel(SettingsStore settings, LibraryIndex index, PreviewService previews, ProjectImporter importer, Inbox inbox, Reorganizer reorganizer, AppPaths paths, SlicerViewModel slicer, StatusViewModel status)
     {
         (_settings, _index, _previews, _importer, _inbox, _reorganizer, _slicer, _status) = (settings, index, previews, importer, inbox, reorganizer, slicer, status);
+        _paths = paths;
         _browserDownloads = Path.Combine(paths.Root, "downloads");
         _unifyLog = new UnifyLog(paths);
         View = CollectionViewSource.GetDefaultView(Cards);
@@ -331,7 +333,10 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             (var exists, _cards[root]) = await Task.Run(() =>
             {
                 var found = Directory.Exists(root);
-                return (found, _index.LoadProjects(root).Select(p => new ProjectCard(p, found)).ToList());
+                IReadOnlyList<Project> known;
+                try { known = _index.LoadProjects(root); }
+                catch (IndexException) { known = []; } // la lettura della cartella, subito dopo, non ne ha bisogno
+                return (found, known.Select(p => new ProjectCard(p, found)).ToList());
             });
             if (!exists) _unavailable.Add(root);
         }
@@ -341,6 +346,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         if (_unavailable.Count > 0) _ = WaitForReturnAsync(_rootLifetime.Token);
         if (_unavailable.Count > 0) _status.ShowProblem($"Cartelle non disponibili: {string.Join(", ", _unavailable)}.");
         await RefreshAsync();
+        if (_settings.Problem is { } problem) _status.ShowProblem(problem);
     }
 
     [RelayCommand]
@@ -371,8 +377,13 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         ScanResult? scan = null;
         await _status.RunAsync($"Lettura di {Labels.RootLabel(folder)}…", async () =>
         {
-            scan = await Task.Run(() => LibraryScanner.Scan(folder));
-            _index.ReplaceProjects(folder, scan.Projects);
+            scan = await Task.Run(() =>
+            {
+                var result = LibraryScanner.Scan(folder);
+                try { _index.ReplaceProjects(folder, result.Projects); }
+                catch (IndexException) { } // ci riprova la prossima lettura
+                return result;
+            });
         });
         if (scan is null) return; // l'errore è già nella barra
         Roots.Add(folder);
@@ -537,7 +548,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
                 await ChangeCategoriesAsync(() =>
                 {
                     var projects = LibraryScanner.Scan(item.Root).Projects;
-                    return $"Categoria rinominata: {Labels.Category(CategoryFolders.Rename(item.Root, item.From, item.To, projects))}.";
+                    return $"Categoria rinominata: {Labels.Category(CategoryFolders.Rename(_paths, item.From, item.To, [(item.Root, projects)]))}.";
                 });
             }
         }
@@ -562,7 +573,8 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             await _scanGate.WaitAsync(ct);
             try
             {
-                var unreadable = 0;
+                var (unreadable, locked) = (0, 0);
+                string? indexProblem = null;
                 var missing = new List<string>();
                 foreach (var root in roots)
                 {
@@ -578,12 +590,15 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
                             var result = LibraryScanner.Scan(root, progress, ct);
                             // Scollegata durante la lettura: il risultato è incompleto e non deve sostituire l'indice.
                             if (!Directory.Exists(root) || result.Unreadable.Any(u => u.TrimEnd('\\').Equals(root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))) throw new DirectoryNotFoundException(root);
-                            _index.ReplaceProjects(root, result.Projects);
+                            // Senza indice la libreria si vede lo stesso: la cartella è stata letta.
+                            try { _index.ReplaceProjects(root, result.Projects); }
+                            catch (IndexException e) { indexProblem = e.Message; }
                             return (result, result.Projects.Select(ToCard).ToList());
                         }, ct);
                         (_cards[root], _archives[root], _folders[root]) = (cards, scan.Archives, scan.Folders);
                         _unavailable.Remove(root);
                         unreadable += scan.Unreadable.Count;
+                        locked += scan.Projects.Count(p => p.IsMetadataUnreadable);
                     }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                     {
@@ -595,8 +610,12 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
                 if (_fileGate.CurrentCount > 0) WatchAvailable();
                 _isScanned = true;
                 Show(MergedCards());
-                if (announce && unreadable == 0) _status.Message = "Libreria aggiornata.";
-                else if (announce) _status.ShowProblem($"Libreria aggiornata. {Labels.Count(unreadable, "cartella non leggibile", "cartelle non leggibili")}.");
+                var problems = new List<string>();
+                if (unreadable > 0) problems.Add($"{Labels.Count(unreadable, "cartella non leggibile", "cartelle non leggibili")}.");
+                if (locked > 0) problems.Add($"{Labels.Count(locked, "progetto con la scheda non leggibile", "progetti con la scheda non leggibile")}: rileggi la libreria per rivederne i dati.");
+                if (indexProblem is not null) problems.Add(indexProblem);
+                if (announce && problems.Count == 0) _status.Message = "Libreria aggiornata.";
+                else if (announce) _status.ShowProblem($"Libreria aggiornata. {string.Join(" ", problems)}");
                 if (missing.Count > 0 && !probing) _status.ShowProblem($"Cartelle non disponibili: {string.Join(", ", missing)}.");
             }
             finally
@@ -825,6 +844,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         {
             var category = NameNormalizer.SnakePath(item.Category);
             if (category.Length == 0) category = CategorySuggester.Suggest(own.Name, own.Metadata.Tags, []);
+            if (projects.Any(p => p.IsMetadataUnreadable && p.RelativePath.Equals(own.RelativePath, StringComparison.OrdinalIgnoreCase))) throw new IOException("la scheda del progetto non si può leggere. Chiudi il programma che la usa e riprova.");
             var plan = ReorganizePlanner.Plan(root, [.. projects.Select(p => p.RelativePath.Equals(own.RelativePath, StringComparison.OrdinalIgnoreCase) ? p with { Category = category } : p)])
                 .Where(p => p.Project.RelativePath.Equals(own.RelativePath, StringComparison.OrdinalIgnoreCase)).ToList();
             if (_reorganizer.Apply(root, plan).Failures is [var problem, ..]) throw new IOException(problem);
@@ -834,12 +854,20 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         var folder = Path.Combine(root, result.RelativePath);
         // Il registro si scrive prima del Cestino: un'interruzione resta annullabile.
         if (!result.Merged || result.Added > 0)
-            UnifyLog.Save(_unifyLog.NewFile(), new Unification
+            try
             {
-                Root = root, RelativePath = result.RelativePath, IsImport = true, Created = !result.Merged,
-                Added = result.Merged ? [.. result.AddedFiles.Select(f => UnifyLog.Describe(folder, Path.Combine(folder, f)))] : UnifyLog.FilesIn(folder),
-                Recycled = recycle && !item.IsTemporary ? [Path.GetFullPath(item.Source)] : [],
-            });
+                UnifyLog.Save(_unifyLog.NewFile(), new Unification
+                {
+                    Root = root, RelativePath = result.RelativePath, IsImport = true, Created = !result.Merged,
+                    Added = result.Merged ? [.. result.AddedFiles.Select(f => UnifyLog.Describe(folder, Path.Combine(folder, f)))] : UnifyLog.FilesIn(folder),
+                    Recycled = recycle && !item.IsTemporary ? [Path.GetFullPath(item.Source)] : [],
+                });
+            }
+            catch when (result.Merged)
+            {
+                ProjectImporter.RemoveAdded(folder, result.AddedFiles); // senza registro non si potrebbe annullare
+                throw;
+            }
         // L'importazione è completa: se il Cestino non risponde non va riproposta.
         _inbox.MarkSeen([item.Source]);
         if (item.IsTemporary) Directory.Delete(Path.GetDirectoryName(item.Source)!, recursive: true);
@@ -956,14 +984,18 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         await RunExclusiveAsync(() => _status.RunAsync("Unificazione…", () => Task.Run(() =>
         {
             // Dalla segnalazione alla conferma i file possono essere cambiati: si riparte da una lettura nuova.
-            Project Fresh(Project p, out IReadOnlyList<Project> all) => (all = LibraryScanner.Scan(p.Root).Projects).FirstOrDefault(f => SamePlace(f, p) && !f.IsLoose)
-                ?? throw new IOException($"Il progetto non è più in {Path.Combine(p.Root, p.RelativePath)}: rileggi la libreria.");
+            Project Fresh(Project p, out IReadOnlyList<Project> all)
+            {
+                var found = (all = LibraryScanner.Scan(p.Root).Projects).FirstOrDefault(f => SamePlace(f, p) && !f.IsLoose)
+                    ?? throw new IOException($"Il progetto non è più in {Path.Combine(p.Root, p.RelativePath)}: rileggi la libreria.");
+                return !found.IsMetadataUnreadable ? found : throw new IOException($"La scheda di «{p.Name}» in {Labels.RootLabel(p.Root)} non si può leggere: chiudi il programma che la usa e riprova.");
+            }
             if (others.FirstOrDefault(o => !HasRecycleBin(o.Root)) is { } unsafeCopy)
                 throw new IOException($"«{Labels.RootLabel(unsafeCopy.Root)}» è su un disco senza Cestino e la sua copia andrebbe persa: tieni quella, oppure eliminala a mano. Non è stato cambiato nulla.");
             var owner = Fresh(keep, out _);
             var folder = Path.Combine(owner.Root, owner.RelativePath);
             var metadataFile = MetadataStore.PathFor(folder);
-            var metadata = MetadataStore.TryRead(folder) ?? owner.Metadata;
+            var metadata = MetadataStore.Load(folder) ?? owner.Metadata;
             metadata = metadata with { Name = metadata.Name ?? owner.Name };
             var log = _unifyLog.NewFile();
             var record = new Unification { Root = owner.Root, RelativePath = owner.RelativePath, MetadataBefore = File.Exists(metadataFile) ? File.ReadAllText(metadataFile) : null };
@@ -974,15 +1006,26 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
                 if (ProjectImporter.IsInside(from, folder) || HasNested(extra, around)) throw new IOException($"«{extra.Name}» contiene altri progetti o è dentro la copia da tenere: spostalo prima di unificare.");
                 var result = _importer.MergeInto(owner, from);
                 metadata = metadata.FillFrom(extra.Metadata);
-                MetadataStore.Write(folder, metadata);
-                // Il registro si scrive prima del Cestino: un'interruzione resta annullabile.
-                record = record with
+                try
                 {
-                    MetadataAfter = File.ReadAllText(metadataFile),
-                    Added = [.. record.Added, .. result.AddedFiles.Select(f => UnifyLog.Describe(folder, Path.Combine(folder, f)))],
-                    Recycled = [.. record.Recycled, from],
-                };
-                UnifyLog.Save(log, record);
+                    MetadataStore.Write(folder, metadata);
+                    // Il registro si scrive prima del Cestino: un'interruzione resta annullabile.
+                    var next = record with
+                    {
+                        MetadataAfter = File.ReadAllText(metadataFile),
+                        Added = [.. record.Added, .. result.AddedFiles.Select(f => UnifyLog.Describe(folder, Path.Combine(folder, f)))],
+                        Recycled = [.. record.Recycled, from],
+                    };
+                    UnifyLog.Save(log, next);
+                    record = next;
+                }
+                catch
+                {
+                    // Senza registro non si potrebbe annullare: si torna a com'era prima di questa copia.
+                    ProjectImporter.RemoveAdded(folder, result.AddedFiles);
+                    RestoreMetadata(metadataFile, record.MetadataAfter ?? record.MetadataBefore);
+                    throw;
+                }
                 Recycle(from);
                 added += result.Added;
                 merged++;
@@ -1000,6 +1043,16 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         if (wasOpen) SelectedCard = FindCard(keep.Root, keep.RelativePath);
         ShowUndo();
         _status.Message = $"Progetto unificato in {Labels.RootLabel(keep.Root)}: {(added == 0 ? "non mancava nessun file" : Labels.Count(added, "file aggiunto", "file aggiunti"))}. {(merged == 1 ? "L'altra copia è" : $"Le altre {merged} copie sono")} nel Cestino.";
+    }
+
+    private static void RestoreMetadata(string file, string? before)
+    {
+        try
+        {
+            if (before is null) File.Delete(file);
+            else if (File.ReadAllText(file) != before) File.WriteAllText(file, before);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* l'errore da mostrare è quello che ha fermato l'unificazione */ }
     }
 
     private (string File, Unification Item)? LastUnification(Project project) =>
@@ -1276,12 +1329,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         // La categoria è unificata: si rinomina in ogni cartella della libreria che la contiene.
         await ChangeCategoriesAsync(() =>
         {
-            foreach (var r in roots)
-            {
-                var projects = LibraryScanner.Scan(r).Projects;
-                if (!Directory.Exists(Path.Combine(r, node.Path)) && !projects.Any(p => p.Metadata.Category is { } c && CategoryFolders.IsIn(c, node.Path))) continue;
-                clean = CategoryFolders.Rename(r, node.Path, name, projects);
-            }
+            var places = roots.Select(r => (Root: r, LibraryScanner.Scan(r).Projects))
+                .Where(p => Directory.Exists(Path.Combine(p.Root, node.Path)) || p.Projects.Any(x => x.Metadata.Category is { } c && CategoryFolders.IsIn(c, node.Path))).ToList();
+            if (places.Count > 0) clean = CategoryFolders.Rename(_paths, node.Path, name, places);
             waiting = [.. absent.Where(r => clean.Length > 0 && !clean.Equals(node.Path, StringComparison.Ordinal)).Select(r => new PendingRename(r, node.Path, clean))];
             return clean.Length == 0 ? throw new IOException("La categoria è solo in una cartella non disponibile: ricollegala per rinominarla.") : $"Categoria rinominata: {Labels.Category(clean)}.{(waiting.Count == 0 ? "" : $" In {string.Join(", ", waiting.Select(w => $"«{Labels.RootLabel(w.Root)}»"))}, scollegata, verrà proposta al suo ritorno.")}";
         }, () =>

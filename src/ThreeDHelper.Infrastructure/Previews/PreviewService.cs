@@ -25,14 +25,17 @@ public sealed class PreviewService(AppPaths paths, LibraryIndex index)
 
     /// <summary>Anteprima già pronta di un file che ora può non essere raggiungibile. Non legge il file e non crea nulla.</summary>
     public PreviewInfo? FindCached(string file, long size, DateTime modifiedUtc) =>
-        index.FindPreview(file, size, modifiedUtc) is { Hash: { } hash } info && HasImages(hash) ? info : null;
+        Find(file, size, modifiedUtc) is { Hash: { } hash } info && HasImages(hash) ? info : null;
 
-    public async Task<PreviewInfo> GetAsync(string file, CancellationToken ct = default)
+    /// <summary>Lavora sempre fuori dal thread di chi chiama: anche solo cercare il file può attendere un disco lento. Un modello che non si può leggere dà un errore nel risultato, mai un'eccezione.</summary>
+    public Task<PreviewInfo> GetAsync(string file, CancellationToken ct = default) => Task.Run(() => LoadAsync(file, ct), ct);
+
+    private async Task<PreviewInfo> LoadAsync(string file, CancellationToken ct)
     {
         var info = new FileInfo(file);
         if (!info.Exists) return Failure("File non trovato.");
         var (length, modified) = (info.Length, info.LastWriteTimeUtc);
-        if (index.FindPreview(file, length, modified) is { } cached && (cached.Error is not null || HasImages(cached.Hash!))) return cached;
+        if (Find(file, length, modified) is { } cached && (cached.Error is not null || HasImages(cached.Hash!))) return cached;
         if (length > MaxFile) return Failure("Il file supera 1 GB: anteprima non creata.");
 
         var needed = length > HeavyFile ? Slots : 1;
@@ -54,24 +57,43 @@ public sealed class PreviewService(AppPaths paths, LibraryIndex index)
         try
         {
             var result = await Task.Run(() => Create(file, ct), ct).ConfigureAwait(false);
-            index.SavePreview(file, length, modified, result);
+            Save(file, length, modified, result);
             return result;
         }
         catch (Exception e) when (e is InvalidDataException or NotSupportedException)
         {
             var failure = Failure(Problems.Describe(e));
-            index.SavePreview(file, length, modified, failure);
+            Save(file, length, modified, failure);
             return failure;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is not OperationCanceledException)
         {
-            // Errore temporaneo, per esempio un file aperto altrove: non si salva, così si riprova.
+            // Errore temporaneo, per esempio un file aperto altrove, o imprevisto: riguarda solo questo modello. Non si salva, così si riprova.
             return Failure(Problems.Describe(e));
         }
         finally
         {
             _slots.Release(needed);
         }
+    }
+
+    // L'indice evita solo di rifare un lavoro: se non risponde le anteprime si creano lo stesso.
+    private PreviewInfo? Find(string file, long size, DateTime modifiedUtc)
+    {
+        try { return index.FindPreview(file, size, modifiedUtc); }
+        catch (IndexException) { return null; }
+    }
+
+    private PreviewInfo? Find(string hash)
+    {
+        try { return index.FindPreviewByHash(hash); }
+        catch (IndexException) { return null; }
+    }
+
+    private void Save(string file, long size, DateTime modifiedUtc, PreviewInfo info)
+    {
+        try { index.SavePreview(file, size, modifiedUtc, info); }
+        catch (IndexException) { }
     }
 
     private PreviewInfo Create(string file, CancellationToken ct)
@@ -81,7 +103,7 @@ public sealed class PreviewService(AppPaths paths, LibraryIndex index)
         using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1 << 16, FileOptions.SequentialScan))
             hash = Convert.ToHexStringLower(SHA256.HashData(stream));
         // Stesso contenuto già visto altrove, per esempio prima di un riordino.
-        if (HasImages(hash) && index.FindPreviewByHash(hash) is { } known) return known;
+        if (HasImages(hash) && Find(hash) is { } known) return known;
         var mesh = MeshLoader.Load(file, ct);
         lock (_drawing.GetOrAdd(hash, _ => new Lock()))
         {

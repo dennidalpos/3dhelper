@@ -24,6 +24,7 @@ public sealed class Mesh
             max = Vector3.Max(max, v);
         }
         Bounds = new Bounds(min, max);
+        if (!IsFinite(Bounds.Size)) throw new InvalidDataException("Il modello contiene coordinate non valide.");
     }
 
     public Vector3[] Vertices { get; }

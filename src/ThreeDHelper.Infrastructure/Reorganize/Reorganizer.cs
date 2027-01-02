@@ -67,12 +67,15 @@ public sealed class Reorganizer(AppPaths paths)
     {
         var source = Path.Combine(root, item.Project.RelativePath);
         var target = Path.Combine(root, item.Target);
+        // Dalla proposta alla conferma la scheda può essere cambiata: valgono i dati salvati adesso. Se non si può leggere, il progetto resta dov'è.
+        var metadata = MetadataStore.Current(source, item.Metadata);
+        metadata = metadata with { Name = metadata.Name ?? item.Metadata.Name, Category = item.Metadata.Category };
         foreach (var move in item.Moves) journal.Move(Path.Combine(root, move.From), Path.Combine(root, move.To));
 
         var oldSidecar = MetadataStore.PathFor(source);
         var newSidecar = MetadataStore.PathFor(target);
         if (File.Exists(oldSidecar) && !oldSidecar.Equals(newSidecar, StringComparison.OrdinalIgnoreCase)) journal.Move(oldSidecar, newSidecar);
-        journal.Write(newSidecar, MetadataStore.Serialize(item.Metadata), oldSidecar);
+        journal.Write(newSidecar, MetadataStore.Serialize(metadata), oldSidecar);
 
         foreach (var directory in item.Moves.Select(m => Path.GetDirectoryName(Path.Combine(root, m.To))!).Append(target).Distinct(StringComparer.OrdinalIgnoreCase)) journal.MatchCase(directory);
 

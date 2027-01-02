@@ -44,6 +44,14 @@ public sealed class FileJournal : IDisposable
         File.Move(from, to);
     }
 
+    /// <summary>Sposta una cartella intera.</summary>
+    public void MoveDirectory(string from, string to)
+    {
+        CreateDirectory(Path.GetDirectoryName(to)!);
+        Log(new Entry("movedir", from, to));
+        Directory.Move(from, to);
+    }
+
     /// <summary>Corregge maiuscole e minuscole delle cartelle fino alla radice: per Windows "Vasi" e "vasi" sono la stessa, quindi spostare i file non basta.</summary>
     public void MatchCase(string directory)
     {
@@ -151,6 +159,14 @@ public sealed class FileJournal : IDisposable
                         break;
                     case "recase":
                         if (Directory.Exists(entry.Other)) Directory.Move(entry.Other, entry.Path);
+                        break;
+                    case "movedir":
+                        if (!Directory.Exists(entry.Other))
+                        {
+                            if (!Directory.Exists(entry.Path)) problems.Add($"{entry.Other}: cartella non trovata");
+                        }
+                        else if (Directory.Exists(entry.Path) && !entry.Path.Equals(entry.Other, StringComparison.OrdinalIgnoreCase)) problems.Add($"{entry.Path}: esiste già un'altra cartella");
+                        else Directory.Move(entry.Other, entry.Path);
                         break;
                     case "move":
                         var renamedCase = entry.Path.Equals(entry.Other, StringComparison.OrdinalIgnoreCase);

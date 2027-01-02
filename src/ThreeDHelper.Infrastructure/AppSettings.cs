@@ -37,26 +37,49 @@ public sealed record AppSettings
     public DateTime? WatchDownloadsSince { get; init; }
 }
 
-public sealed class SettingsStore(AppPaths paths)
+public sealed class SettingsStore
 {
-    public AppSettings Current { get; private set; } = Load(paths.Settings);
+    private const int Attempts = 10;
+    private readonly AppPaths paths;
+    private readonly bool _isReadOnly;
+
+    public SettingsStore(AppPaths paths)
+    {
+        this.paths = paths;
+        (Current, Problem, _isReadOnly) = Load(paths.Settings);
+    }
+
+    public AppSettings Current { get; private set; }
+    /// <summary>Che cosa dire all'utente se le impostazioni salvate non si sono potute leggere.</summary>
+    public string? Problem { get; }
 
     public void Update(Func<AppSettings, AppSettings> change)
     {
         Current = change(Current);
+        // Il file c'è ma non è stato letto: scriverlo cancellerebbe l'elenco delle cartelle.
+        if (_isReadOnly) return;
         AtomicFile.WriteAllText(paths.Settings, JsonSerializer.Serialize(Current, AtomicFile.Json));
     }
 
-    private static AppSettings Load(string path)
+    private static (AppSettings Settings, string? Problem, bool IsReadOnly) Load(string path)
     {
-        var settings = new AppSettings();
-        try
-        {
-            if (File.Exists(path)) settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), AtomicFile.Json) ?? new();
-        }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { }
-        return settings.LibraryRoots is null
-            ? settings with { LibraryRoots = settings.LibraryRoot is { } root ? [root] : [], LibraryRoot = null }
-            : settings;
+        const string Locked = "Impostazioni non leggibili: il file è aperto in un altro programma o non è accessibile. Chiudi 3dhelper e riaprilo; fino ad allora le modifiche alle impostazioni non si salvano.";
+        for (var attempt = 1; ; attempt++)
+            try
+            {
+                return (Complete(File.Exists(path) ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), AtomicFile.Json) ?? new() : new()), null, false);
+            }
+            catch (JsonException)
+            {
+                try { File.Copy(path, path + ".bak", overwrite: true); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return (Complete(new()), Locked, true); }
+                return (Complete(new()), $"Impostazioni danneggiate: aggiungi di nuovo le cartelle della libreria. Il vecchio file è in {path}.bak.", false);
+            }
+            catch (IOException) when (attempt < Attempts) { Thread.Sleep(50); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return (Complete(new()), Locked, true); }
     }
+
+    private static AppSettings Complete(AppSettings settings) => settings.LibraryRoots is null
+        ? settings with { LibraryRoots = settings.LibraryRoot is { } root ? [root] : [], LibraryRoot = null }
+        : settings;
 }
