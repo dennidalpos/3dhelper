@@ -55,7 +55,7 @@ The interface and the category names are in Italian only. Categories come from t
 
 To have new downloads proposed automatically, add your download folder in **Impostazioni → Cartelle analizzate**. After you confirm an import, the original goes to the Recycle Bin; you can turn this off.
 
-To update, close the app and run the new setup: your data stays. Coming from a single-folder version, your folder becomes the first library folder automatically. Coming from 0.2, ZIPs are no longer extracted on their own, and your earlier categories stay as personal ones until you choose **Riordina → Proponi categorie Thingiverse**. The old Thingiverse token is unused: you can delete `3dhelper/thingiverse` from Windows Credential Manager.
+To update, close the app and run the new setup: your data stays. After 0.8.3, settings from the old single-folder versions are no longer converted: add your folder again from **Cartelle**, its files stay as they are. Coming from 0.2, add the folders to watch again too; ZIPs are no longer extracted on their own, and your earlier categories stay as personal ones until you choose **Riordina → Proponi categorie Thingiverse**. The old Thingiverse token is unused: you can delete `3dhelper/thingiverse` from Windows Credential Manager.
 
 A reorganized project looks like this:
 

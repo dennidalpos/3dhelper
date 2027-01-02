@@ -77,9 +77,9 @@ Con Inno Setup 7 installato:
 
 Il setup è in `artifacts\installer`, con il nome che include versione e numero build incrementale (`3dhelper-0.8.3-build.N-setup.exe`); a ogni run resta solo l'ultimo e i vecchi vengono rimossi. La versione si imposta in `Directory.Build.props`. Non è firmato: SmartScreen può mostrare un avviso.
 
-Si installa per il solo utente, senza diritti di amministratore. Per aggiornare, chiudi l'app e avvia il nuovo setup: impostazioni, anteprime e registro dei riordini restano, anche dopo la disinstallazione. Arrivando da una versione a cartella singola, la tua cartella diventa automaticamente la prima della libreria.
+Si installa per il solo utente, senza diritti di amministratore. Per aggiornare, chiudi l'app e avvia il nuovo setup: impostazioni, anteprime e registro dei riordini restano, anche dopo la disinstallazione. Dopo la 0.8.3 le impostazioni delle vecchie versioni a cartella singola non si convertono più: aggiungi di nuovo la cartella da **Cartelle**, i file restano come sono.
 
-Dalla 0.2: gli ZIP non si estraggono più da soli e le categorie di prima restano come personali, finché non scegli **Riordina → Proponi categorie Thingiverse**. Il vecchio token di Thingiverse non serve più: puoi eliminare `3dhelper/thingiverse` da Gestione credenziali di Windows.
+Dalla 0.2: vanno aggiunte di nuovo anche le cartelle da analizzare, gli ZIP non si estraggono più da soli e le categorie di prima restano come personali, finché non scegli **Riordina → Proponi categorie Thingiverse**. Il vecchio token di Thingiverse non serve più: puoi eliminare `3dhelper/thingiverse` da Gestione credenziali di Windows.
 
 ## Licenza
 
