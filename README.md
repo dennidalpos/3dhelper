@@ -90,7 +90,14 @@ With Inno Setup 7 installed, `./build/build-installer.ps1` creates the setup in 
 
 Set `THREEDHELPER_DATA` to keep the app data in another folder while testing. That folder has its own browser profile, so the Thingiverse sign-in is separate too.
 
-View-model tests cover status messages, unsaved edits, favorites, filters, new-file proposals, categories, multiple folders (adoption, per-folder reorganization, order, import destination, removal, disconnection, duplicates), unify and import with their undo, and deletion of projects and files. View tests cover the Delete key, shortcuts, files dragged onto the window, the file count on the smallest cards, number fields, the smallest window, keyboard splitters and accessible names. GitHub Actions builds and runs every test on each push to `main` and on each pull request. `tools/check-shutdown.ps1` and `tools/check-memory.ps1` are repeatable UI Automation checks for app shutdown and memory. `dotnet run --project tools/ui-checks` builds the app, creates a demo library and drives the real interface in about a minute: unify, delete, reorganize and import with their undo, **Interrompi**, a disconnected folder, an unreachable network folder and accessible names. It needs an unlocked Windows session, sends demo files to the real Recycle Bin and leaves screenshots in `artifacts/ui-checks`. It sees only the current Windows theme; the xUnit tests check the file count in both. Add `-- --only file` to run one group (`file`, `importazione`, `interrompi`, `viste` or `avvio`), or `-- --exe <path>` to check an app that is already built. Rendering, the 3D viewer, photos and the Thingiverse browser are still checked by hand.
+View-model tests cover status messages, unsaved edits, favorites, filters, new-file proposals, categories, multiple folders (adoption, per-folder reorganization, order, import destination, removal, disconnection, duplicates), unify and import with their undo, and deletion of projects and files. View tests cover the Delete key, shortcuts, files dragged onto the window, the file count on the smallest cards, number fields, the smallest window, keyboard splitters and accessible names. GitHub Actions builds and runs every test on each push to `main` and on each pull request. `tools/check-shutdown.ps1` and `tools/check-memory.ps1` are repeatable UI Automation checks for app shutdown and memory. `dotnet run --project tools/ui-checks` builds the app, creates a demo library and drives the real interface in about a minute: unify, delete, reorganize and import with their undo, **Interrompi**, a disconnected folder, an unreachable network folder and accessible names. It needs an unlocked Windows session, sends demo files to the real Recycle Bin and leaves screenshots in `artifacts/ui-checks`. It sees only the current Windows theme; the xUnit tests check the file count in both. Add `-- --only file` to run one group (`file`, `importazione`, `interrompi`, `viste` or `avvio`), or `-- --exe <path>` to check an app that is already built. It prints how long each check takes; a busy computer or disk makes the times longer. Rendering, the 3D viewer, photos and the Thingiverse browser are still checked by hand.
+
+**Checks on a real library.** They reorganize every file and then undo it, so run them on a folder you have a copy of:
+
+```powershell
+$env:THREEDHELPER_REAL_LIBRARY = 'D:\test-folder'
+dotnet test 3dhelper.slnx --filter Category=Real
+```
 
 ## Known limits
 
@@ -100,6 +107,7 @@ View-model tests cover status messages, unsaved edits, favorites, filters, new-f
 - Tags saved by earlier versions are kept and still searchable, but can't be edited in the app.
 - Only ZIP archives are imported, not RAR or 7z. ZIPs inside a ZIP are opened one level deep.
 - **Annulla importazione…** is available for 30 days, as long as the original is still in the Recycle Bin (if it was moved there) and the project hasn't been moved. It doesn't work on drives without a Recycle Bin. A project folder that was already in the library is only moved by the import: undo that from **Riordina**. A file downloaded in the Thingiverse tab has no original to bring back: the project goes to the Recycle Bin.
+- If another program keeps the disk busy, the first reading of the library after the app starts can take a few seconds longer.
 - Undoing a reorganization only finds files that are still in the library.
 - The proposed category can be wrong: correct it in the project's **Scheda** tab, then use **Riordina**.
 - Duplicates without a source address are recognized only after the previews have been created. An incomplete copy is reported only if all its models, at least two, are also in the other copy.
