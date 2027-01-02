@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <RootNamespace>ThreeDHelper.UiChecks</RootNamespace>
+    <!-- Serve per UI Automation e per salvare le schermate -->
+    <UseWPF>true</UseWPF>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Solo per compilare l'app prima di provarla: il pilota la avvia come programma a parte -->
+    <ProjectReference Include="..\..\src\ThreeDHelper.App\ThreeDHelper.App.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="System.IO" />
+  </ItemGroup>
+</Project>

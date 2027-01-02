@@ -7,4 +7,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/ThreeDHelper.Tests/ThreeDHelper.Tests.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/ui-checks/ui-checks.csproj" />
+  </Folder>
 </Solution>
