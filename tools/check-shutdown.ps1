@@ -38,9 +38,10 @@ function New-BoxStl([string]$Path) {
     $w.Close()
 }
 
-function Find-Window([int]$TimeoutSec = 25) {
+# Cerca per processo e non per nome: potrebbe essere aperta anche la 3dhelper installata, che non va toccata.
+function Find-Window($proc, [int]$TimeoutSec = 25) {
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
-    $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "3dhelper")
+    $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $proc.Id)
     while ((Get-Date) -lt $deadline) {
         $win = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $cond)
         if ($win) { return $win }
@@ -84,14 +85,14 @@ $env:THREEDHELPER_DATA = $data
 try {
     # Scenario A: chiusura senza aprire un modello.
     $p = Start-Process $Exe -PassThru
-    $win = Find-Window
+    $win = Find-Window $p
     Start-Sleep -Seconds 2
     $secs = Close-And-Time $win $p
     Write-Host "PASS A: uscita senza modello in $secs s"
 
     # Scenario B: modello 3D aperto, poi chiusura dalla scheda Impostazioni.
     $p = Start-Process $Exe -PassThru
-    $win = Find-Window
+    $win = Find-Window $p
     $list = Find-ByName $win "Progetti"
     if (-not $list) { throw "Elenco Progetti non trovato." }
     Select-First $list

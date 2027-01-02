@@ -15,9 +15,10 @@ if (-not (Test-Path $Exe)) { throw "Eseguibile non trovato: $Exe" }
 if (-not (Test-Path $Library)) { throw "Libreria non trovata: $Library" }
 $Exe = (Resolve-Path $Exe).Path
 
-function Find-Window([int]$TimeoutSec = 40) {
+# Cerca per processo e non per nome: potrebbe essere aperta anche la 3dhelper installata, che non va toccata.
+function Find-Window($proc, [int]$TimeoutSec = 40) {
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
-    $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "3dhelper")
+    $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $proc.Id)
     while ((Get-Date) -lt $deadline) {
         $win = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $cond)
         if ($win) { return $win }
@@ -64,14 +65,14 @@ $env:THREEDHELPER_DATA = $data
 
 try {
     $p = Start-Process $Exe -PassThru
-    $win = Find-Window
+    $win = Find-Window $p
     Start-Sleep -Seconds 8   # lascia finire le anteprime iniziali
     $base = Measure-Memory $p.Id
     Write-Host ("Baseline idle: app {0} MB, WebView2 {1} MB" -f $base.Main, $base.Web)
     $rows = @()
     for ($c = 1; $c -le $Cycles; $c++) {
         # Riscansione.
-        Invoke-ByName $win "Rileggi la cartella" | Out-Null
+        if (-not (Invoke-ByName $win "Rileggi la libreria")) { throw "Pulsante Rileggi la libreria non trovato." }
         Start-Sleep -Seconds 3
         # Giro delle schede, inclusa Thingiverse con WebView2.
         foreach ($t in @("Thingiverse","Riordina","Impostazioni","Libreria")) { Select-Tab $win $t; Start-Sleep -Milliseconds 700 }
