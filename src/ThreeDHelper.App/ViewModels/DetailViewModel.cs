@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.IO;
 using System.Numerics;
 using System.Windows.Media;
@@ -6,7 +5,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ThreeDHelper.Core.Geometry;
 using ThreeDHelper.Core.Library;
-using ThreeDHelper.Infrastructure;
 using ThreeDHelper.Infrastructure.Library;
 using ThreeDHelper.Infrastructure.Previews;
 using ThreeDHelper.Infrastructure.Reorganize;

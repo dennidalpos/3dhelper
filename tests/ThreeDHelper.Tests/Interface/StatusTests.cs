@@ -1,4 +1,3 @@
-using System.IO;
 using ThreeDHelper.Ui.ViewModels;
 
 namespace ThreeDHelper.Tests;

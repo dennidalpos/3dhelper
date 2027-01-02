@@ -84,8 +84,8 @@ With Inno Setup 7 installed, `./build/build-installer.ps1` creates the setup in 
 |---|---|
 | `src/ThreeDHelper.Core` | 3D formats, renderer, name and category rules. No external dependencies |
 | `src/ThreeDHelper.Infrastructure` | Library scanning, SQLite index, import, reorganization, Thingiverse |
-| `src/ThreeDHelper.App` | WPF interface (MVVM). Shared controls and styles are in `Controls`, the Direct3D 11 viewer in `Rendering` and `Views/ModelViewer` |
-| `tests/ThreeDHelper.Tests` | xUnit tests, including view-model tests for the interface logic |
+| `src/ThreeDHelper.App` | WPF interface (MVVM). The library view model is split by topic in `ViewModels/Library`, shared controls and styles are in `Controls`, the Direct3D 11 viewer in `Rendering` and `Views/ModelViewer` |
+| `tests/ThreeDHelper.Tests` | xUnit tests, including view-model tests for the interface logic, in one folder per area; shared helpers are in `Support` |
 | `tools` | Interface checks (`ui-checks`), shutdown and memory checks, icon script |
 
 Set `THREEDHELPER_DATA` to keep the app data in another folder while testing. That folder has its own browser profile, so the Thingiverse sign-in is separate too.

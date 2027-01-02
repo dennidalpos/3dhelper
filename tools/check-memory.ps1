@@ -60,7 +60,7 @@ $lib = Join-Path $work "library"; $data = Join-Path $work "data"
 New-Item -ItemType Directory -Force -Path $data | Out-Null
 Write-Host "Copia della libreria in corso (può richiedere un po')..."
 robocopy $Library $lib /E /NFL /NDL /NJH /NJS /NP | Out-Null
-Set-Content -Path (Join-Path $data "settings.json") -Value (@{ libraryRoot = $lib; watchedFolders = @() } | ConvertTo-Json) -Encoding UTF8
+Set-Content -Path (Join-Path $data "settings.json") -Value (@{ libraryRoots = @($lib); watchedFolders = @() } | ConvertTo-Json) -Encoding UTF8
 $env:THREEDHELPER_DATA = $data
 
 try {

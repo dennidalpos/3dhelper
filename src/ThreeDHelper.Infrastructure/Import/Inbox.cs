@@ -14,8 +14,6 @@ public sealed class Inbox(AppPaths paths)
     private static readonly EnumerationOptions Deep = new() { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.System | FileAttributes.ReparsePoint };
     private static readonly TimeSpan Quiet = TimeSpan.FromSeconds(2);
 
-    public static string Downloads => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-
     private HashSet<string> Seen
     {
         get
@@ -60,7 +58,7 @@ public sealed class Inbox(AppPaths paths)
 
     /// <summary>Inizia ad analizzare una cartella: quello che contiene già non è una novità.</summary>
     /// <param name="since">Se indicato, sono novità anche gli elementi creati dopo questo momento.</param>
-    public void Begin(string folder, DateTime? since = null) => MarkSeen(Entries(folder).Where(e => since is null || e.CreationTimeUtc < since).Select(e => e.FullName));
+    public void Begin(string folder) => MarkSeen(Entries(folder).Select(e => e.FullName));
 
     /// <param name="Waiting">Vero se qualcosa è ancora in scrittura: conviene riprovare tra poco.</param>
     public sealed record Result(IReadOnlyList<string> Items, bool Waiting);

@@ -79,7 +79,7 @@ $lib = Join-Path $work "library"; $data = Join-Path $work "data"
 New-Item -ItemType Directory -Force -Path (Join-Path $lib "casa\gancio") | Out-Null
 New-Item -ItemType Directory -Force -Path $data | Out-Null
 New-BoxStl (Join-Path $lib "casa\gancio\a.stl")
-Set-Content -Path (Join-Path $data "settings.json") -Value (@{ libraryRoot = $lib; watchedFolders = @() } | ConvertTo-Json) -Encoding UTF8
+Set-Content -Path (Join-Path $data "settings.json") -Value (@{ libraryRoots = @($lib); watchedFolders = @() } | ConvertTo-Json) -Encoding UTF8
 $env:THREEDHELPER_DATA = $data
 
 try {

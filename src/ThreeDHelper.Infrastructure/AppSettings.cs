@@ -13,10 +13,10 @@ public sealed record AppSettings
     public const double DefaultModelSize = 92;
 
     /// <summary>Cartelle della libreria, indipendenti e mostrate insieme. La prima è la destinazione predefinita delle importazioni.</summary>
-    public IReadOnlyList<string>? LibraryRoots { get; init; }
+    public IReadOnlyList<string> LibraryRoots { get; init; } = [];
     public string? SlicerPath { get; init; }
-    /// <summary>Cartelle in cui cercare nuovi download da proporre. Null finché non si è letta l'impostazione della 0.2.</summary>
-    public IReadOnlyList<string>? WatchedFolders { get; init; }
+    /// <summary>Cartelle in cui cercare nuovi download da proporre.</summary>
+    public IReadOnlyList<string> WatchedFolders { get; init; } = [];
     /// <summary>Larghezza delle anteprime nella libreria.</summary>
     public double CardSize { get; init; } = DefaultCardSize;
     /// <summary>Larghezza delle anteprime di modelli e foto nel pannello del progetto.</summary>
@@ -29,12 +29,6 @@ public sealed record AppSettings
     public bool SiteSignedIn { get; init; }
     public WindowPlace? Window { get; init; }
     public IReadOnlyList<PendingRename> PendingRenames { get; init; } = [];
-
-    /// <summary>Cartella singola delle versioni precedenti, letta solo per passare a <see cref="LibraryRoots"/>.</summary>
-    public string? LibraryRoot { get; init; }
-    /// <summary>Impostazioni della 0.2, lette solo per passare a <see cref="WatchedFolders"/>.</summary>
-    public bool WatchDownloads { get; init; }
-    public DateTime? WatchDownloadsSince { get; init; }
 }
 
 public sealed class SettingsStore
@@ -67,19 +61,15 @@ public sealed class SettingsStore
         for (var attempt = 1; ; attempt++)
             try
             {
-                return (Complete(File.Exists(path) ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), AtomicFile.Json) ?? new() : new()), null, false);
+                return (File.Exists(path) ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), AtomicFile.Json) ?? new() : new(), null, false);
             }
             catch (JsonException)
             {
                 try { File.Copy(path, path + ".bak", overwrite: true); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return (Complete(new()), Locked, true); }
-                return (Complete(new()), $"Impostazioni danneggiate: aggiungi di nuovo le cartelle della libreria. Il vecchio file è in {path}.bak.", false);
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return (new(), Locked, true); }
+                return (new(), $"Impostazioni danneggiate: aggiungi di nuovo le cartelle della libreria. Il vecchio file è in {path}.bak.", false);
             }
             catch (IOException) when (attempt < Attempts) { Thread.Sleep(50); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return (Complete(new()), Locked, true); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return (new(), Locked, true); }
     }
-
-    private static AppSettings Complete(AppSettings settings) => settings.LibraryRoots is null
-        ? settings with { LibraryRoots = settings.LibraryRoot is { } root ? [root] : [], LibraryRoot = null }
-        : settings;
 }
