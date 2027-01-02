@@ -70,7 +70,7 @@ public class LibraryTests
 
     [Theory]
     [InlineData("Soap Dispenser", @"casa\bagno")]
-    [InlineData("USB Cord Storage", @"gadget\computer")]
+    [InlineData("USB Cord Storage", @"casa\organizzazione")]
     [InlineData("Christmas star", "natale")]
     [InlineData("Baby vase", "vasi")]
     [InlineData("Qwerty", "altro")]
@@ -80,7 +80,7 @@ public class LibraryTests
     /// <summary>Errori trovati su una libreria reale: titoli pubblici di Thingiverse o parole generiche.</summary>
     [Theory]
     [InlineData("Cat key hook", @"casa\organizzazione")]
-    [InlineData("Cable Buddy Sleeping Cat Desk Clip & Travel Cable Organizer", @"hobby\elettronica")]
+    [InlineData("Cable Buddy Sleeping Cat Desk Clip & Travel Cable Organizer", @"casa\organizzazione")]
     [InlineData("Derpy Tiger Halloween Candy Bucket (K-Pop Demon Hunters)", @"casa\contenitori")]
     [InlineData("Halloween Kittens", @"modelli\animali")]
     [InlineData("Parametric LED Tea Light", @"casa\decorazioni")]
@@ -89,6 +89,27 @@ public class LibraryTests
     [InlineData("Effector plate", @"stampa_3d\accessori_stampante")]
     [InlineData("War Cat Meme", @"modelli\animali")]
     public void Categories_follow_what_the_object_is_for(string name, string expected) => Assert.Equal(expected, CategorySuggester.Suggest(name, [], []));
+
+    /// <summary>Casi dubbi decisi uno per uno (issue 16), con accanto i nomi simili che devono restare dove stavano.</summary>
+    [Theory]
+    [InlineData("Dino Clip (Chip Clip) print in place", @"casa\cucina")]
+    [InlineData("Clip per sacchetti", @"casa\cucina")]
+    [InlineData("Cable clip", @"hobby\elettronica")]
+    [InlineData("Vase - Pen Holder 80MM", @"casa\ufficio")]
+    [InlineData("Portapenne a forma di vaso", @"casa\ufficio")]
+    [InlineData("Twisted vase", @"casa\decorazioni")]
+    [InlineData("Cat Drinking Pond", @"casa\animali_domestici")]
+    [InlineData("Abbeveratoio per gatti", @"casa\animali_domestici")]
+    [InlineData("Delta Bed Test", @"stampa_3d\test_di_stampa")]
+    [InlineData("Prova del piano di stampa", @"stampa_3d\test_di_stampa")]
+    [InlineData("Tung Tung Tung Sahur", @"arte\sculture")]
+    [InlineData("Meme guy", @"arte\sculture")]
+    [InlineData("Low poly moon", @"casa\decorazioni")]
+    [InlineData("Lune decorative", @"casa\decorazioni")]
+    [InlineData("Organizer per cavi USB", @"casa\organizzazione")]
+    [InlineData("USB hub", @"gadget\computer")]
+    [InlineData("Extension cord", @"hobby\elettronica")]
+    public void Doubtful_cases_follow_the_chosen_category(string name, string expected) => Assert.Equal(expected, CategorySuggester.Suggest(name, [], []));
 
     [Fact]
     public void Scan_finds_projects_loose_files_and_archives()
