@@ -30,13 +30,22 @@ public sealed partial class ProjectCard(Project project, bool isAvailable = true
     public string Author => Labels.Author(Project.Metadata.Author);
     /// <summary>Nome sul disco; i file sciolti nella radice non hanno una cartella propria.</summary>
     public string FileName { get; } = Path.GetFileName(project.RelativePath) is { Length: > 0 } name ? name : project.Name;
-    public string Models => Labels.Models(ModelCount);
+    /// <summary>File di cui è composto il progetto: modelli e sorgenti, non testi, foto o archivi.</summary>
+    public int PartCount { get; } = project.Files.Count(IsPart);
+    /// <summary>Numero di file mostrato sull'anteprima; nullo se è uno solo.</summary>
+    public string? PartsBadge => PartCount > 1 ? $"{PartCount} file" : null;
+    /// <summary>Tipi dei file, dal più numeroso. Con un solo file basta il numero di modelli.</summary>
+    public string Models { get; } = project.Files.Count(IsPart) > 1
+        ? string.Join(", ", project.Files.Where(IsPart).GroupBy(f => Path.GetExtension(f.RelativePath).TrimStart('.').ToUpperInvariant()).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Count()} {g.Key}"))
+        : Labels.Models(project.Models.Count());
+    /// <summary>Numero e tipi insieme, dove l'anteprima è troppo piccola per il numero.</summary>
+    public string Parts => PartsBadge is { } count ? $"{count}: {Models}" : Models;
     public string Code => Labels.Code(Project.Metadata.ThingCode);
     /// <summary>Categoria in formato leggibile, mostrata sulla scheda.</summary>
     public string CategoryTitle => Labels.Category(Project.Category);
     /// <summary>Nome della cartella della libreria da cui viene il progetto.</summary>
     public string Origin => Labels.RootLabel(Project.Root);
-    public string FullName => $"{Project.Name}, {Author}, {Models}, {Code}, {CategoryTitle}{(IsAvailable ? "" : ", cartella non disponibile")}{(DuplicateLabel is { } label ? $", {label}" : "")}";
+    public string FullName => $"{Project.Name}, {Author}, {Parts}, {Code}, {CategoryTitle}{(IsAvailable ? "" : ", cartella non disponibile")}{(DuplicateLabel is { } label ? $", {label}" : "")}";
     /// <summary>Lo stesso progetto in altre cartelle della libreria.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(DuplicateLabel), nameof(DuplicateBadge), nameof(FullName))] public partial IReadOnlyList<ProjectCopy> Duplicates { get; set; } = [];
     public string DuplicateBadge => Duplicates.Count > 0 && !Duplicates[0].IsCertain ? "Forse in più cartelle" : "In più cartelle";
@@ -53,6 +62,8 @@ public sealed partial class ProjectCard(Project project, bool isAvailable = true
     public string Tip => $"{FullName}\nCartella: {FileName}";
     public DateTime Modified { get; } = project.Files.Count == 0 ? default : project.Files.Max(f => f.ModifiedUtc);
     public string? PreviewMessage => Problem is not null ? "Anteprima non disponibile" : ModelCount == 0 ? "Nessun modello" : null;
+
+    private static bool IsPart(ProjectFile file) => file.Kind is FileKind.Model or FileKind.Source;
 
     public static string Sign(Project project, bool isAvailable = true) => JsonSerializer.Serialize(project) + (isAvailable ? "" : "!");
 }
