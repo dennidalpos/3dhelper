@@ -20,15 +20,15 @@ internal static class Groups
         {
             string first = Path.Combine(demo.Main, @"casa\giardino\faceted_planter"), second = Path.Combine(demo.Second, @"casa\giardino\faceted_planter");
             var before = (Snapshot(first), Snapshot(second));
-            d.Select("Faceted planter");
-            d.Click("Unifica…");
-            d.Click("Unifica", d.Dialog("Unificare il progetto"));
-            Until(() => Directory.Exists(first) ^ Directory.Exists(second));
-            d.Idle();
-            d.Click("Annulla unificazione…");
-            d.Click("Annulla unificazione", d.Dialog("Annulla unificazione"));
-            Until(() => Directory.Exists(first) && Directory.Exists(second));
-            d.Idle();
+            d.Step("scelta del progetto", () => d.Select("Faceted planter"));
+            d.Step("pulsante Unifica…", () => d.Click("Unifica…"));
+            d.Step("dialogo Unifica", () => d.Click("Unifica", d.Dialog("Unificare il progetto")));
+            d.Step("unificazione sul disco", () => Until(() => Directory.Exists(first) ^ Directory.Exists(second)));
+            d.Step("rilettura dopo l'unificazione", () => d.Idle());
+            d.Step("pulsante Annulla unificazione…", () => d.Click("Annulla unificazione…"));
+            d.Step("dialogo Annulla unificazione", () => d.Click("Annulla unificazione", d.Dialog("Annulla unificazione")));
+            d.Step("annullamento sul disco", () => Until(() => Directory.Exists(first) && Directory.Exists(second)));
+            d.Step("rilettura dopo l'annullamento", () => d.Idle());
             Same(before.Item1, Snapshot(first));
             Same(before.Item2, Snapshot(second));
         });

@@ -126,6 +126,7 @@ internal sealed class AppHarness : IDisposable
     public void Dispose()
     {
         Library.Dispose();
+        Index.Dispose();
         // Le anteprime in corso possono tenere un file aperto per un istante dopo la cancellazione.
         for (var i = 0; ; i++)
             try { Temp.Dispose(); break; }

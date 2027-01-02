@@ -7,10 +7,13 @@ namespace ThreeDHelper.Infrastructure.Library;
 public sealed record PreviewInfo(string? Hash, int Triangles, float SizeX, float SizeY, float SizeZ, string? Error);
 
 /// <summary>Indice SQLite ricostruibile: serve solo ad avviare l'app e mostrare le anteprime senza rileggere tutto.</summary>
-public sealed class LibraryIndex
+public sealed class LibraryIndex : IDisposable
 {
     private const int SchemaVersion = 1;
     private readonly string _connection;
+    // Chiudendo l'ultima connessione SQLite riversa il registro WAL nell'indice e aspetta il disco, che se è occupato può metterci secondi.
+    // Questa resta aperta finché vive l'indice, così succede una volta sola.
+    private readonly SqliteConnection _guard;
 
     public LibraryIndex(AppPaths paths)
     {
@@ -25,7 +28,10 @@ public sealed class LibraryIndex
             File.Delete(paths.Database);
             Initialize();
         }
+        _guard = Open();
     }
+
+    public void Dispose() => _guard.Dispose();
 
     private void Initialize()
     {

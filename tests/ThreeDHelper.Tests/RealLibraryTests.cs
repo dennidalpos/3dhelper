@@ -41,7 +41,8 @@ public class RealLibraryTests(ITestOutputHelper output)
     {
         if (Root is null || Environment.GetEnvironmentVariable("THREEDHELPER_REAL_DATA") is not { } data) return;
         var paths = new Infrastructure.AppPaths(data);
-        var service = new PreviewService(paths, new LibraryIndex(paths));
+        using var index = new LibraryIndex(paths);
+        var service = new PreviewService(paths, index);
         var files = LibraryScanner.Scan(Root).Projects.SelectMany(p => p.Models.Select(m => Path.Combine(Root, p.RelativePath, m.RelativePath))).ToList();
         var watch = Stopwatch.StartNew();
         var results = await Task.WhenAll(files.Select(async f => (File: f, Info: await service.GetAsync(f))));

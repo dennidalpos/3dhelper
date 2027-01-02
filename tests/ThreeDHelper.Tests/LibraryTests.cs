@@ -236,14 +236,39 @@ public class LibraryTests
         using var temp = new TempFolder();
         temp.AddModel(@"casa\gancio\a.stl");
         var projects = LibraryScanner.Scan(temp.Library).Projects;
-        new LibraryIndex(temp.Paths).ReplaceProjects(temp.Library, projects);
-        var loaded = Assert.Single(new LibraryIndex(temp.Paths).LoadProjects(temp.Library));
+        using (var index = new LibraryIndex(temp.Paths)) index.ReplaceProjects(temp.Library, projects);
+        using var reopened = new LibraryIndex(temp.Paths);
+        var loaded = Assert.Single(reopened.LoadProjects(temp.Library));
         Assert.Equal(projects[0].Name, loaded.Name);
         Assert.Equal(projects[0].Files, loaded.Files);
 
+        reopened.Dispose();
         foreach (var file in Directory.GetFiles(temp.Paths.Root, "index.db*")) File.Delete(file);
         File.WriteAllText(temp.Paths.Database, new string('x', 5000));
-        Assert.Empty(new LibraryIndex(temp.Paths).LoadProjects(temp.Library));
+        using var rebuilt = new LibraryIndex(temp.Paths);
+        Assert.Empty(rebuilt.LoadProjects(temp.Library));
+    }
+
+    [Fact]
+    public void Index_does_not_wait_for_the_disk_at_every_change()
+    {
+        using var temp = new TempFolder();
+        var log = temp.Paths.Database + "-wal";
+        using (var index = new LibraryIndex(temp.Paths))
+        {
+            var main = File.GetLastWriteTimeUtc(temp.Paths.Database);
+            for (var i = 0; i < 3; i++)
+            {
+                index.ReplaceProjects(temp.Library, []);
+                index.SavePreview($"{i}.stl", 1, DateTime.UtcNow, new PreviewInfo("ab", 1, 1, 1, 1, null));
+                // Se il registro sparisce, SQLite lo ha riversato nell'indice aspettando il disco.
+                Assert.True(new FileInfo(log) is { Exists: true, Length: > 0 });
+            }
+            Assert.Equal(main, File.GetLastWriteTimeUtc(temp.Paths.Database));
+        }
+        Assert.False(File.Exists(log));
+        using var reopened = new LibraryIndex(temp.Paths);
+        Assert.Equal(3, reopened.LoadHashes().Count);
     }
 
     [Fact]
@@ -262,7 +287,8 @@ public class LibraryTests
         using var temp = new TempFolder();
         var good = temp.AddModel("a.stl");
         var bad = temp.AddText("b.stl", "non è un modello");
-        var service = new PreviewService(temp.Paths, new LibraryIndex(temp.Paths));
+        using var index = new LibraryIndex(temp.Paths);
+        var service = new PreviewService(temp.Paths, index);
         var results = await Task.WhenAll(service.GetAsync(bad), service.GetAsync(good));
         Assert.NotNull(results[0].Error);
         Assert.Equal((12, 10f, 20f, 30f), (results[1].Triangles, results[1].SizeX, results[1].SizeY, results[1].SizeZ));
@@ -286,7 +312,8 @@ public class LibraryTests
         var file = Path.Combine(temp.Library, "big.stl");
         File.WriteAllBytes(file, Shapes.BinaryStl(new Mesh(vertices)));
 
-        var service = new PreviewService(temp.Paths, new LibraryIndex(temp.Paths));
+        using var index = new LibraryIndex(temp.Paths);
+        var service = new PreviewService(temp.Paths, index);
         using var cts = new CancellationTokenSource();
         var task = service.GetAsync(file, cts.Token);
         var previews = temp.Paths.Previews;
@@ -306,7 +333,8 @@ public class LibraryTests
         File.WriteAllText(leftover, "x");
         var keep = Path.Combine(dir.FullName, "abc-Isometric-2.png");
         File.WriteAllText(keep, "y");
-        new PreviewService(temp.Paths, new LibraryIndex(temp.Paths)).CleanupTempFiles();
+        using var index = new LibraryIndex(temp.Paths);
+        new PreviewService(temp.Paths, index).CleanupTempFiles();
         Assert.False(File.Exists(leftover));
         Assert.True(File.Exists(keep));
     }

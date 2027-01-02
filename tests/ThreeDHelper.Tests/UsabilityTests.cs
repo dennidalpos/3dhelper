@@ -256,7 +256,7 @@ public class UsabilityTests
     public async Task Identical_models_get_their_preview_at_the_same_time()
     {
         using var temp = new TempFolder();
-        var index = new ThreeDHelper.Infrastructure.Library.LibraryIndex(temp.Paths);
+        using var index = new ThreeDHelper.Infrastructure.Library.LibraryIndex(temp.Paths);
         var previews = new ThreeDHelper.Infrastructure.Previews.PreviewService(temp.Paths, index);
         for (var i = 0; i < 15; i++)
         {

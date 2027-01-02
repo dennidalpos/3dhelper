@@ -26,6 +26,14 @@ internal sealed class Driver(string exe, string folder)
 
     public void Note(string text) => _log.AppendLine("      " + text);
 
+    /// <summary>Esegue un passo di una prova e ne annota la durata.</summary>
+    public void Step(string name, Action body)
+    {
+        var time = Stopwatch.StartNew();
+        body();
+        Note($"{name}: {time.Elapsed.TotalSeconds:0.0} s");
+    }
+
     private void Fail(string text) { Failures++; _log.AppendLine("  NO  " + text); }
 
     public void Start(string name, string[] roots, string? downloads = null, double cardSize = 130, int width = 1500, int height = 844, bool recycle = true)
