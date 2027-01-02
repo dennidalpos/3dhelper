@@ -57,7 +57,6 @@ public sealed class Inbox(AppPaths paths)
     }
 
     /// <summary>Inizia ad analizzare una cartella: quello che contiene già non è una novità.</summary>
-    /// <param name="since">Se indicato, sono novità anche gli elementi creati dopo questo momento.</param>
     public void Begin(string folder) => MarkSeen(Entries(folder).Select(e => e.FullName));
 
     /// <param name="Waiting">Vero se qualcosa è ancora in scrittura: conviene riprovare tra poco.</param>

@@ -1,4 +1,4 @@
-# Prova ripetibile di chiusura (task #4): il processo deve uscire entro 8 secondi,
+﻿# Prova ripetibile di chiusura (task #4): il processo deve uscire entro 8 secondi,
 # sia senza aprire un modello, sia con un modello 3D aperto e chiudendo da un'altra scheda.
 # Uso: powershell -File tools\check-shutdown.ps1 [-Exe <percorso 3dhelper.exe>]
 # Non tocca la libreria vera: lavora su una cartella temporanea con THREEDHELPER_DATA.

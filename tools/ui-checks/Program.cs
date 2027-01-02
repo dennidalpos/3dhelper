@@ -40,7 +40,7 @@ var results = await Task.WhenAll(groups.Select(group => Task.Factory.StartNew(()
         if (broken is not null) Console.WriteLine("  NO  gruppo interrotto: " + broken);
     }
     return (driver.Passed, Failed: driver.Failures + (broken is null ? 0 : 1));
-}, TaskCreationOptions.LongRunning)));
+}, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
 
 var failed = results.Sum(r => r.Failed);
 Console.WriteLine($"{results.Sum(r => r.Passed)} prove riuscite, {failed} non riuscite in {total.Elapsed.TotalSeconds:0} s. Schermate: {work}");

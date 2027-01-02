@@ -113,7 +113,7 @@ internal static class Groups
             demo.AddDownload("Staffa uno");
             demo.AddDownload("Staffa due");
             d.Shot("dialogo-importazione", Review(d, 2));
-            Press(d.Buttons(d.Dialog()).First(b => b.Current.Name.StartsWith("Importa")));
+            Press(d.Buttons(d.Dialog()).First(b => b.Current.Name.StartsWith("Importa", StringComparison.Ordinal)));
             Until(() => Directory.GetFiles(demo.Downloads, "Staffa*").Length == 0, 20);
             d.Idle();
         });
@@ -124,7 +124,7 @@ internal static class Groups
             var locks = Directory.GetFiles(demo.Downloads, "Blocco*").Select(f => new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.None)).ToList();
             try
             {
-                Press(d.Buttons(dialog).First(b => b.Current.Name.StartsWith("Importa")));
+                Press(d.Buttons(dialog).First(b => b.Current.Name.StartsWith("Importa", StringComparison.Ordinal)));
                 dialog = d.Dialog("Elementi non importati", 40);
                 d.Shot("problemi", dialog);
                 Press(d.Buttons(dialog)[0]);
@@ -154,7 +154,7 @@ internal static class Groups
         d.Check("interrompi un'importazione", () =>
         {
             for (var i = 0; i < downloads; i++) demo.AddDownload($"Serie {i:00}", large: true);
-            Press(d.Buttons(Review(d, downloads)).First(b => b.Current.Name.StartsWith("Importa")));
+            Press(d.Buttons(Review(d, downloads)).First(b => b.Current.Name.StartsWith("Importa", StringComparison.Ordinal)));
             int Done() => Directory.GetDirectories(demo.Main, "serie_*", SearchOption.AllDirectories).Length;
             PressStop(d, () => Done() > 0, "Importazione interrotta.");
             var done = Done();
@@ -210,7 +210,7 @@ internal static class Groups
             string[] expected = ["Nuova categoria", "Rinomina categoria", "Togli categoria"];
             var buttons = d.All(ControlType.Button).Select(b => b.Current.Name).ToList();
             Require(buttons.Where(expected.Contains).SequenceEqual(expected), "pulsanti delle categorie mancanti o in un altro ordine");
-            Require(buttons.Count(b => b.StartsWith("Thingiverse: ")) == 1, "stato di Thingiverse senza nome");
+            Require(buttons.Count(b => b.StartsWith("Thingiverse: ", StringComparison.Ordinal)) == 1, "stato di Thingiverse senza nome");
             var unnamed = new List<string>();
             d.Select("Twisted vase");
             foreach (var tab in new[] { "Libreria", "Riordina", "Impostazioni" })
@@ -252,7 +252,7 @@ internal static class Groups
         d.Stop();
         var empty = Directory.CreateDirectory(Path.Combine(demo.Root, "vuota")).FullName;
         d.Start("vuota", [empty], width: 1000, height: 700);
-        d.Check("libreria vuota", () => 
+        d.Check("libreria vuota", () =>
         {
             // Find cerca nella vista per l'Assistente vocale: i testi devono arrivare anche lì.
             Until(() => d.IsShown("La libreria è vuota. Trascina qui uno ZIP, un modello o una cartella, oppure scegli i file."));
@@ -283,7 +283,7 @@ internal static class Groups
     private static void Reorganize(Driver d)
     {
         d.Click("Seleziona tutti");
-        Press(d.Buttons(d.Window).First(b => b.Current.Name.StartsWith("Riordina ")));
+        Press(d.Buttons(d.Window).First(b => b.Current.Name.StartsWith("Riordina ", StringComparison.Ordinal)));
         Press(d.Buttons(d.Dialog())[0]);
     }
 
@@ -321,7 +321,7 @@ internal static class Groups
     }
 
     private static string[] Roots(DemoLibrary demo) =>
-        [.. JsonDocument.Parse(File.ReadAllText(Path.Combine(demo.Root, "dati-file", "settings.json"))).RootElement.EnumerateObject()
+        [.. JsonElement.Parse(File.ReadAllText(Path.Combine(demo.Root, "dati-file", "settings.json"))).EnumerateObject()
             .First(p => p.Name.Equals("libraryRoots", StringComparison.OrdinalIgnoreCase)).Value.EnumerateArray().Select(r => r.GetString()!)];
 
     /// <summary>Sposta una cartella appena l'app ha finito di leggerla.</summary>

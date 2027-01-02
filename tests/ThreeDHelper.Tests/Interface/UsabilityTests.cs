@@ -144,7 +144,7 @@ public class UsabilityTests
         foreach (var name in new[] { @"casa\gancio", @"casa\vite", @"regali\vaso" }) app.Temp.AddModel(name + @"\a.stl");
         await app.OpenAsync();
         app.Library.SearchText = "vaso";
-        app.Library.SelectNode(Wpf.CategoryNode(app.Library, "casa").Children.Single(n => n.Kind == NodeKind.Project && n.Path.EndsWith("vite")));
+        app.Library.SelectNode(Wpf.CategoryNode(app.Library, "casa").Children.Single(n => n.Kind == NodeKind.Project && n.Path.EndsWith("vite", StringComparison.Ordinal)));
         Assert.Equal(2, Shown(app).Length);
         Assert.Equal(("", @"casa\vite"), (app.Library.SearchText, app.Library.SelectedCard!.Project.RelativePath));
     });
@@ -226,7 +226,7 @@ public class UsabilityTests
         foreach (var name in new[] { "uno", "due", "tre" }) app.Temp.AddModelIn(app.Temp.Library2, name + @"\" + name + ".stl");
         app.Status.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(StatusViewModel.Message) && app.Status is { CanStop: true, IsStopping: false } && app.Status.Message.StartsWith("Importazione di")) app.Status.StopCommand.Execute(null);
+            if (e.PropertyName == nameof(StatusViewModel.Message) && app.Status is { CanStop: true, IsStopping: false } && app.Status.Message.StartsWith("Importazione di", StringComparison.Ordinal)) app.Status.StopCommand.Execute(null);
         };
         var before = app.Library.Cards.Count;
         await app.Library.ImportAsync([.. new[] { "uno", "due", "tre" }.Select(n => Path.Combine(app.Temp.Library2, n))]);
@@ -271,7 +271,11 @@ public class UsabilityTests
 
     private static ThreeDHelper.Core.Library.Project Made(string root, string files) => new()
     {
-        Root = root, RelativePath = "gancio", Name = "gancio", Category = "", Metadata = new(),
+        Root = root,
+        RelativePath = "gancio",
+        Name = "gancio",
+        Category = "",
+        Metadata = new(),
         Files = [.. files.Split('|').Select(f => new ThreeDHelper.Core.Library.ProjectFile(f, ThreeDHelper.Core.Library.FileKinds.Of(f), 1, default))],
     };
 

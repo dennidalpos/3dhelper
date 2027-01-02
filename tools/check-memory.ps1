@@ -1,4 +1,4 @@
-# Prova di memoria (task #3): misura la memoria privata dell'app su cicli ripetuti
+﻿# Prova di memoria (task #3): misura la memoria privata dell'app su cicli ripetuti
 # (riscansioni, cambi scheda con WebView2, apertura di progetti con foto) su una COPIA
 # della libreria vera, con THREEDHELPER_DATA su una cartella temporanea.
 # Uso: powershell -File tools\check-memory.ps1 [-Library D:\stampante_3d\STL] [-Cycles 6]

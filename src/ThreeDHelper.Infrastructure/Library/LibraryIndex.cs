@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using ThreeDHelper.Core.Library;
@@ -104,7 +105,7 @@ public sealed class LibraryIndex : IDisposable
         using var db = Open();
         using var version = db.CreateCommand();
         version.CommandText = "PRAGMA user_version";
-        if (Convert.ToInt32(version.ExecuteScalar()) != SchemaVersion)
+        if (Convert.ToInt32(version.ExecuteScalar(), CultureInfo.InvariantCulture) != SchemaVersion)
             Execute(db, $"""
                 DROP TABLE IF EXISTS projects; DROP TABLE IF EXISTS previews;
                 CREATE TABLE projects(root TEXT NOT NULL COLLATE NOCASE, path TEXT NOT NULL COLLATE NOCASE, json TEXT NOT NULL, PRIMARY KEY(root, path));

@@ -74,8 +74,16 @@ public static partial class CategorySuggester
     // Equivalenti delle categorie usate fino alla 0.2, quando le parole del progetto non dicono di più.
     private static readonly Dictionary<string, string> Former = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["bagno"] = @"Casa\Bagno", ["bambini"] = "Giochi", ["casa"] = Supplies, ["contenitori"] = @"Casa\Contenitori", ["cucina"] = @"Casa\Cucina",
-        ["elettronica"] = @"Hobby\Elettronica", ["lampade"] = @"Casa\Decorazioni", ["monete"] = @"Arte\Monete e distintivi", ["stampante_e_utensili"] = "Utensili", ["vasi"] = @"Casa\Decorazioni",
+        ["bagno"] = @"Casa\Bagno",
+        ["bambini"] = "Giochi",
+        ["casa"] = Supplies,
+        ["contenitori"] = @"Casa\Contenitori",
+        ["cucina"] = @"Casa\Cucina",
+        ["elettronica"] = @"Hobby\Elettronica",
+        ["lampade"] = @"Casa\Decorazioni",
+        ["monete"] = @"Arte\Monete e distintivi",
+        ["stampante_e_utensili"] = "Utensili",
+        ["vasi"] = @"Casa\Decorazioni",
     };
     // Categorie che raccolgono cose diverse: qui contano prima le parole del progetto.
     private static readonly HashSet<string> Mixed = new(StringComparer.OrdinalIgnoreCase) { "bambini", "casa", "elettronica", "stampante_e_utensili", Fallback };

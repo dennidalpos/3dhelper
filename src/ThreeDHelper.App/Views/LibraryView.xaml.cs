@@ -14,7 +14,7 @@ public partial class LibraryView : UserControl
         DataContextChanged += (_, e) =>
         {
             if (e.OldValue is LibraryViewModel old) old.RevealPosition = null;
-            if (e.NewValue is LibraryViewModel library) library.RevealPosition = path => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => Reveal(path));
+            if (e.NewValue is LibraryViewModel library) library.RevealPosition = path => _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => Reveal(path));
         };
     }
 

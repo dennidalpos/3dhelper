@@ -86,26 +86,26 @@ public static class PreviewRenderer
     {
         var pixels = new byte[size * size * 4];
         for (var y = 0; y < size; y++)
-        for (var x = 0; x < size; x++)
-        {
-            float sum = 0;
-            var covered = 0;
-            for (var j = 0; j < Supersample; j++)
-            for (var i = 0; i < Supersample; i++)
+            for (var x = 0; x < size; x++)
             {
-                var index = (y * Supersample + j) * n + x * Supersample + i;
-                if (float.IsNegativeInfinity(depth[index])) continue;
-                sum += shade[index];
-                covered++;
+                float sum = 0;
+                var covered = 0;
+                for (var j = 0; j < Supersample; j++)
+                    for (var i = 0; i < Supersample; i++)
+                    {
+                        var index = (y * Supersample + j) * n + x * Supersample + i;
+                        if (float.IsNegativeInfinity(depth[index])) continue;
+                        sum += shade[index];
+                        covered++;
+                    }
+                if (covered == 0) continue;
+                var color = BaseColor * (sum / covered);
+                var o = (y * size + x) * 4;
+                pixels[o] = (byte)color.X;
+                pixels[o + 1] = (byte)color.Y;
+                pixels[o + 2] = (byte)color.Z;
+                pixels[o + 3] = (byte)(255 * covered / (Supersample * Supersample));
             }
-            if (covered == 0) continue;
-            var color = BaseColor * (sum / covered);
-            var o = (y * size + x) * 4;
-            pixels[o] = (byte)color.X;
-            pixels[o + 1] = (byte)color.Y;
-            pixels[o + 2] = (byte)color.Z;
-            pixels[o + 3] = (byte)(255 * covered / (Supersample * Supersample));
-        }
         return pixels;
     }
 

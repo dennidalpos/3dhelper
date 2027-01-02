@@ -114,7 +114,12 @@ public static class ThreeMfFormat
                     case "model":
                         part.Unit = xml.GetAttribute("unit") switch
                         {
-                            "micron" => 0.001f, "centimeter" => 10f, "inch" => 25.4f, "foot" => 304.8f, "meter" => 1000f, _ => 1f,
+                            "micron" => 0.001f,
+                            "centimeter" => 10f,
+                            "inch" => 25.4f,
+                            "foot" => 304.8f,
+                            "meter" => 1000f,
+                            _ => 1f,
                         };
                         break;
                     case "object":

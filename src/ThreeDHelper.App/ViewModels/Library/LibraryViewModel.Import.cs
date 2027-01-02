@@ -120,7 +120,15 @@ public sealed partial class LibraryViewModel
 
     private static ImportProposal ToProposal(Found f) => new()
     {
-        Source = f.Source, Name = f.Info.Name, Author = f.Info.Author ?? "", Note = NoteFor(f.Info), Category = CategoryCatalog.TitleOf(f.Info.Category), Extra = f.Extra, InLibrary = f.InLibrary, IsTemporary = f.IsTemporary, Root = f.Root,
+        Source = f.Source,
+        Name = f.Info.Name,
+        Author = f.Info.Author ?? "",
+        Note = NoteFor(f.Info),
+        Category = CategoryCatalog.TitleOf(f.Info.Category),
+        Extra = f.Extra,
+        InLibrary = f.InLibrary,
+        IsTemporary = f.IsTemporary,
+        Root = f.Root,
     };
 
     private void PendingChanged()
@@ -169,7 +177,7 @@ public sealed partial class LibraryViewModel
 
     public string NewDownloadFolder() => Directory.CreateDirectory(Path.Combine(_browserDownloads, Guid.NewGuid().ToString("N"))).FullName;
 
-    private async Task ReviewAsync(IReadOnlyList<ImportProposal> items, bool recycle)
+    private async Task ReviewAsync(List<ImportProposal> items, bool recycle)
     {
         if (items.Count == 0) return;
         foreach (var item in items)
@@ -243,7 +251,10 @@ public sealed partial class LibraryViewModel
             {
                 UnifyLog.Save(_unifyLog.NewFile(), new Unification
                 {
-                    Root = root, RelativePath = result.RelativePath, IsImport = true, Created = !result.Merged,
+                    Root = root,
+                    RelativePath = result.RelativePath,
+                    IsImport = true,
+                    Created = !result.Merged,
                     Added = result.Merged ? [.. result.AddedFiles.Select(f => UnifyLog.Describe(folder, Path.Combine(folder, f)))] : UnifyLog.FilesIn(folder),
                     Recycled = recycle && !item.IsTemporary ? [Path.GetFullPath(item.Source)] : [],
                 });

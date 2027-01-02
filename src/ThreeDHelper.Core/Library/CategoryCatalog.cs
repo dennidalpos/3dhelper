@@ -55,7 +55,7 @@ public static class CategoryCatalog
         if (Titles.TryGetValue(NameNormalizer.SnakePath(path), out var title)) return title;
         var name = Path.GetFileName(path).Replace('_', ' ').Trim();
         if (name.Length == 0) name = Path.GetFileName(path);
-        name = char.ToUpper(name[0]) + name[1..];
+        name = char.ToUpperInvariant(name[0]) + name[1..];
         return Path.GetDirectoryName(path) is { Length: > 0 } parent ? $@"{TitleOf(parent)}\{name}" : name;
     }
 }

@@ -222,7 +222,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
         {
             // Windows non sposta una cartella con un file aperto: si lasciano finire le letture dell'app, senza aspettarle all'infinito.
             var reads = new[] { Detail?.Reading ?? Task.CompletedTask, _previewRun is { IsCancellationRequested: true } ? _previewing : Task.CompletedTask };
-            if (reads.Any(r => !r.IsCompleted)) await Task.WhenAny(Task.WhenAll(reads), Task.Delay(TimeSpan.FromSeconds(3)));
+            if (reads.Any(r => !r.IsCompleted)) await Task.WhenAll(reads).WaitAsync(TimeSpan.FromSeconds(3)).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
             await action();
         }
         finally

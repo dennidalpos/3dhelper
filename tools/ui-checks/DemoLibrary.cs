@@ -83,8 +83,16 @@ internal sealed class DemoLibrary
         Directory.CreateDirectory(Path.Combine(folder, ".3dhelper"));
         File.WriteAllText(Path.Combine(folder, ".3dhelper", "project.json"), JsonSerializer.Serialize(new
         {
-            Version = 1, Name = title, Category = category, Favorite = title == "Twisted vase", SourceUrl = code is null ? null : "https://www.thingiverse.com/thing:" + code,
-            SourceConfirmed = code is not null, Author = author, License = "CC BY 4.0", IncludeSubfolders = true, Tags = new[] { "regalo", "pla", "stampa lunga" },
+            Version = 1,
+            Name = title,
+            Category = category,
+            Favorite = title == "Twisted vase",
+            SourceUrl = code is null ? null : "https://www.thingiverse.com/thing:" + code,
+            SourceConfirmed = code is not null,
+            Author = author,
+            License = "CC BY 4.0",
+            IncludeSubfolders = true,
+            Tags = new[] { "regalo", "pla", "stampa lunga" },
         }));
     }
 

@@ -70,7 +70,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
         _saved = Snapshot;
         _shown = Fields;
         _ready = true;
-        SelectedFile = Variants.FirstOrDefault(v => v.File.RelativePath == file)?.File ?? Variants.FirstOrDefault()?.File;
+        SelectedFile = Variants.FirstOrDefault(v => v.File.RelativePath == file)?.File ?? (Variants.Count > 0 ? Variants[0].File : null);
         Reading = Task.WhenAll(Reading, LoadThumbnailsAsync(_lifetime.Token));
     }
 
@@ -197,7 +197,13 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
 
     private MeshEdit CurrentEdit() => new()
     {
-        RotateX = (float)RotateX, RotateY = (float)RotateY, RotateZ = (float)RotateZ, ScalePercent = (float)ScalePercent, Units = Unit, Center = Center, DropToBed = DropToBed,
+        RotateX = (float)RotateX,
+        RotateY = (float)RotateY,
+        RotateZ = (float)RotateZ,
+        ScalePercent = (float)ScalePercent,
+        Units = Unit,
+        Center = Center,
+        DropToBed = DropToBed,
     };
 
     private async Task LoadThumbnailsAsync(CancellationToken ct)
@@ -225,7 +231,9 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
 
     private async Task LoadAsync(ProjectFile? file)
     {
+#pragma warning disable VSTHRD103 // Il caricamento di prima va fermato subito: un'attesa qui lascerebbe a video il modello vecchio.
         _load.Cancel();
+#pragma warning restore VSTHRD103
         _load = new CancellationTokenSource();
         var ct = _load.Token;
         Mesh = null;

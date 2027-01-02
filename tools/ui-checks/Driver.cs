@@ -42,7 +42,10 @@ internal sealed class Driver(string exe, string folder)
         Directory.CreateDirectory(_data);
         File.WriteAllText(Path.Combine(_data, "settings.json"), JsonSerializer.Serialize(new
         {
-            LibraryRoots = roots, WatchedFolders = downloads is null ? Array.Empty<string>() : [downloads], CardSize = cardSize, RecycleOriginals = recycle,
+            LibraryRoots = roots,
+            WatchedFolders = downloads is null ? Array.Empty<string>() : [downloads],
+            CardSize = cardSize,
+            RecycleOriginals = recycle,
             Window = new { Left = 60, Top = 40, Width = width, Height = height, Maximized = false },
         }));
         var info = new ProcessStartInfo(exe) { UseShellExecute = false };
@@ -165,7 +168,7 @@ internal sealed class Driver(string exe, string folder)
     public AutomationElement Card(string title)
     {
         AutomationElement? card = null;
-        Until(() => (card = Cards.FirstOrDefault(c => c.Current.Name.StartsWith(title))) is not null, what: $"progetto «{title}»");
+        Until(() => (card = Cards.FirstOrDefault(c => c.Current.Name.StartsWith(title, StringComparison.Ordinal))) is not null, what: $"progetto «{title}»");
         if (card!.TryGetCurrentPattern(ScrollItemPattern.Pattern, out var scroll)) ((ScrollItemPattern)scroll).ScrollIntoView();
         return card;
     }

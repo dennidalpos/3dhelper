@@ -47,7 +47,7 @@ public partial class MainWindow : Window
         {
             // La domanda attende una risposta e forse un salvataggio: la finestra si chiude dopo.
             e.Cancel = true;
-            Dispatcher.BeginInvoke(async () =>
+            _ = Dispatcher.BeginInvoke(async () =>
             {
                 if (!await _model.Library.ConfirmLeaveAsync()) return;
                 _canClose = true;
@@ -76,7 +76,7 @@ public partial class MainWindow : Window
             case (Key.F, ModifierKeys.Control) when library.HasRoot:
                 LibraryTab.IsSelected = true;
                 // La scheda appena scelta compare al prossimo layout: prima non può ricevere il cursore.
-                Dispatcher.BeginInvoke(LibraryPage.FocusSearch, System.Windows.Threading.DispatcherPriority.Input);
+                _ = Dispatcher.BeginInvoke(LibraryPage.FocusSearch, System.Windows.Threading.DispatcherPriority.Input);
                 return true;
             case (Key.S, ModifierKeys.Control) when LibraryTab.IsSelected: command = library.Detail?.SaveCommand; break;
             case (Key.F5, ModifierKeys.None) when LibraryTab.IsSelected: command = library.RefreshCommand; break;
@@ -100,6 +100,6 @@ public partial class MainWindow : Window
     {
         DropHint.Visibility = Visibility.Collapsed;
         // Esplora file resta bloccato finché questo gestore non termina: il dialogo si apre subito dopo.
-        if (e.Data.GetData(DataFormats.FileDrop) is string[] paths) Dispatcher.BeginInvoke(async () => await _model.Library.ImportAsync(paths));
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] paths) _ = Dispatcher.BeginInvoke(async () => await _model.Library.ImportAsync(paths));
     }
 }

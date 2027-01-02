@@ -33,7 +33,8 @@ internal static class Wpf
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
             ready.Set();
             Dispatcher.Run();
-        }) { IsBackground = true, Name = "WPF tests" };
+        })
+        { IsBackground = true, Name = "WPF tests" };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         ready.Wait();

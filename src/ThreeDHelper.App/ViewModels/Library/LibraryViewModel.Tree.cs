@@ -170,8 +170,11 @@ public sealed partial class LibraryViewModel
         {
             // Una rinomina già in attesa verso questa categoria segue il nuovo nome.
             if (waiting.Count > 0 || _settings.Current.PendingRenames.Count > 0)
-                _settings.Update(s => s with { PendingRenames = [.. s.PendingRenames.Select(r => clean.Length > 0 && CategoryFolders.IsIn(r.To, node.Path) ? r with { To = clean + r.To[node.Path.Length..] } : r)
-                    .Where(r => !waiting.Any(w => w.Root == r.Root && w.From == r.From)), .. waiting] });
+                _settings.Update(s => s with
+                {
+                    PendingRenames = [.. s.PendingRenames.Select(r => clean.Length > 0 && CategoryFolders.IsIn(r.To, node.Path) ? r with { To = clean + r.To[node.Path.Length..] } : r)
+                    .Where(r => !waiting.Any(w => w.Root == r.Root && w.From == r.From)), .. waiting]
+                });
         });
     }
 

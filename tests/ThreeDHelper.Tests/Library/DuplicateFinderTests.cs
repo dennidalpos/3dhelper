@@ -8,7 +8,11 @@ public class DuplicateFinderTests
 {
     private static Project Make(string root, string path, string? url, params string[] models) => new()
     {
-        Root = root, RelativePath = path, Name = path, Category = "", Metadata = new ProjectMetadata { SourceUrl = url },
+        Root = root,
+        RelativePath = path,
+        Name = path,
+        Category = "",
+        Metadata = new ProjectMetadata { SourceUrl = url },
         Files = [.. models.Select(m => new ProjectFile(m, FileKind.Model, 1, default))],
     };
 

@@ -73,7 +73,7 @@ public class LibraryTests
     [InlineData("Baby vase", "vasi")]
     [InlineData("Qwerty", "altro")]
     public void Categories_are_suggested(string name, string expected) =>
-        Assert.Equal(expected, CategorySuggester.Suggest(name, name.StartsWith("Baby") ? ["vasi"] : [], ["vasi", "natale"]));
+        Assert.Equal(expected, CategorySuggester.Suggest(name, name.StartsWith("Baby", StringComparison.Ordinal) ? ["vasi"] : [], ["vasi", "natale"]));
 
     /// <summary>Errori trovati su una libreria reale: titoli pubblici di Thingiverse o parole generiche.</summary>
     [Theory]

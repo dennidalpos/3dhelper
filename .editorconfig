@@ -1,0 +1,52 @@
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{xaml,csproj,props,slnx,yml}]
+indent_size = 2
+
+[*.xaml]
+indent_size = 4
+
+[*.ps1]
+# Windows PowerShell 5.1 legge bene gli accenti solo con il BOM.
+charset = utf-8-bom
+
+[*.cs]
+csharp_style_namespace_declarations = file_scoped:warning
+dotnet_diagnostic.IDE0005.severity = warning
+
+# L'elenco segue l'ordine alfabetico della lingua di chi usa l'app, non quello dei codici dei caratteri.
+dotnet_diagnostic.CA1309.severity = none
+# Chiede JoinableTaskFactory, che è di Visual Studio: qui basta il Dispatcher.
+dotnet_diagnostic.VSTHRD001.severity = none
+
+[src/ThreeDHelper.App/**.cs]
+# I binding XAML e i comandi generati richiedono membri d'istanza.
+dotnet_diagnostic.CA1822.severity = none
+# Gestori di eventi sul thread dell'interfaccia: gli errori arrivano ad App.OnUnhandled, che li annota e li mostra.
+dotnet_diagnostic.VSTHRD100.severity = none
+dotnet_diagnostic.VSTHRD101.severity = none
+
+[src/**/{StatusViewModel,ModelViewer.xaml,OnlineView.xaml,PreviewService}.cs]
+# Un solo esemplare, vivo quanto l'app: le viste rilasciano le risorse in Dispatcher.ShutdownStarted.
+dotnet_diagnostic.CA1001.severity = none
+
+[{tests,tools}/**.cs]
+# Codice che gira solo in prova: qui contano la leggibilità e non le prestazioni.
+dotnet_diagnostic.CA1305.severity = none
+dotnet_diagnostic.CA1822.severity = none
+dotnet_diagnostic.CA1859.severity = none
+dotnet_diagnostic.CA1861.severity = none
+
+[tests/**.cs]
+# I nomi dei test sono frasi con i trattini bassi.
+dotnet_diagnostic.CA1707.severity = none
+# Le prove preparano file piccoli e attendono apposta lavori avviati altrove.
+dotnet_diagnostic.VSTHRD003.severity = none
+dotnet_diagnostic.VSTHRD103.severity = none

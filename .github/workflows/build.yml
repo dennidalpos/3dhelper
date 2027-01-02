@@ -24,4 +24,11 @@ jobs:
         with:
           dotnet-version: 11.0.x
       - run: dotnet build 3dhelper.slnx -c Release
+      - run: dotnet format whitespace 3dhelper.slnx --no-restore --verify-no-changes
+      - name: PowerShell scripts
+        shell: pwsh
+        run: |
+          $found = Get-ChildItem build, tools -Filter *.ps1 | ForEach-Object { Invoke-ScriptAnalyzer $_.FullName -Settings ./PSScriptAnalyzerSettings.psd1 }
+          $found | Format-Table -AutoSize
+          if ($found) { exit 1 }
       - run: dotnet test tests/ThreeDHelper.Tests -c Release --no-build --logger "console;verbosity=normal"

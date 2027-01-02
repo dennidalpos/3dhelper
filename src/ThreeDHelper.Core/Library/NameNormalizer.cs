@@ -23,12 +23,12 @@ public static partial class NameNormalizer
         long? id = null;
         if (LeadingId().Match(name) is { Success: true } lead)
         {
-            id = long.Parse(lead.Groups[1].Value);
+            id = long.Parse(lead.Groups[1].Value, CultureInfo.InvariantCulture);
             name = name[lead.Length..];
         }
         else if (TrailingId().Match(name) is { Success: true } trail && trail.Index > 0)
         {
-            id = long.Parse(trail.Groups[1].Value);
+            id = long.Parse(trail.Groups[1].Value, CultureInfo.InvariantCulture);
             name = name[..trail.Index];
         }
         return new ParsedName(Clean(name), id);
