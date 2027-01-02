@@ -49,8 +49,8 @@ public class DuplicateFinderTests
     {
         var (full, part, same) = (Make("A", "x", null, "1", "2", "3"), Make("B", "y", null, "1", "3"), Make("C", "z", null, "3", "2", "1"));
         var found = Find(full, part, same);
-        Assert.Equal([new(same), new(part, false)], found[DuplicateFinder.Key(full)]);
-        Assert.All(found[DuplicateFinder.Key(part)], c => Assert.False(c.IsCertain));
+        Assert.Equal([new(same), new(part, 2)], found[DuplicateFinder.Key(full)]);
+        Assert.All(found[DuplicateFinder.Key(part)], c => Assert.Equal((2, false), (c.SharedModels, c.IsCertain)));
         // Due origini diverse non si confondono, e un solo modello generico in comune non basta.
         Assert.Empty(Find(Make("A", "x", "https://www.thingiverse.com/thing:1", "1", "2", "3"), Make("B", "y", "https://www.thingiverse.com/thing:2", "1", "3")));
         Assert.Empty(Find(Make("A", "x", null, "1", "2", "3"), Make("B", "y", null, "1", "9")));

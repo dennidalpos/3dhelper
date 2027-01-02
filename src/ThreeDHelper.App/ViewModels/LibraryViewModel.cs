@@ -33,13 +33,14 @@ public sealed partial class ProjectCard(Project project, bool isAvailable = true
     /// <summary>File di cui è composto il progetto: modelli e sorgenti, non testi, foto o archivi.</summary>
     public int PartCount { get; } = project.Files.Count(IsPart);
     /// <summary>Numero di file mostrato sull'anteprima; nullo se è uno solo.</summary>
-    public string? PartsBadge => PartCount > 1 ? $"{PartCount} file" : null;
-    /// <summary>Tipi dei file, dal più numeroso. Con un solo file basta il numero di modelli.</summary>
-    public string Models { get; } = project.Files.Count(IsPart) > 1
-        ? string.Join(", ", project.Files.Where(IsPart).GroupBy(f => Path.GetExtension(f.RelativePath).TrimStart('.').ToUpperInvariant()).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Count()} {g.Key}"))
+    public string? PartsBadge => PartCount > 1 ? $"{PartCount}" : null;
+    public string Models => Labels.Models(ModelCount);
+    /// <summary>Nell'elenco, dove l'anteprima è troppo piccola per il numero.</summary>
+    public string Size => PartCount > 1 ? $"{PartCount} file" : Models;
+    /// <summary>Numero e tipi dei file, dal più numeroso. Con un solo file basta il numero di modelli.</summary>
+    public string Parts { get; } = project.Files.Count(IsPart) is > 1 and var count
+        ? $"{count} file: " + string.Join(", ", project.Files.Where(IsPart).GroupBy(f => Path.GetExtension(f.RelativePath).TrimStart('.').ToUpperInvariant()).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Count()} {g.Key}"))
         : Labels.Models(project.Models.Count());
-    /// <summary>Numero e tipi insieme, dove l'anteprima è troppo piccola per il numero.</summary>
-    public string Parts => PartsBadge is { } count ? $"{count}: {Models}" : Models;
     public string Code => Labels.Code(Project.Metadata.ThingCode);
     /// <summary>Categoria in formato leggibile, mostrata sulla scheda.</summary>
     public string CategoryTitle => Labels.Category(Project.Category);
@@ -48,7 +49,8 @@ public sealed partial class ProjectCard(Project project, bool isAvailable = true
     public string FullName => $"{Project.Name}, {Author}, {Parts}, {Code}, {CategoryTitle}{(IsAvailable ? "" : ", cartella non disponibile")}{(DuplicateLabel is { } label ? $", {label}" : "")}";
     /// <summary>Lo stesso progetto in altre cartelle della libreria.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(DuplicateLabel), nameof(DuplicateBadge), nameof(FullName))] public partial IReadOnlyList<ProjectCopy> Duplicates { get; set; } = [];
-    public string DuplicateBadge => Duplicates.Count > 0 && !Duplicates[0].IsCertain ? "Forse in più cartelle" : "In più cartelle";
+    /// <summary>Sull'anteprima solo lo stesso progetto; i modelli in comune stanno nell'elenco e nel pannello.</summary>
+    public string? DuplicateBadge => Duplicates.Count > 0 && Duplicates[0].IsCertain ? "In più cartelle" : null;
     public string? DuplicateLabel => Duplicates.Count == 0 ? null : Labels.Duplicate(Duplicates[0]);
     /// <summary>Categoria in snake_case, uguale anche per le cartelle non ancora riordinate.</summary>
     public string Category { get; } = NameNormalizer.SnakePath(project.Category);

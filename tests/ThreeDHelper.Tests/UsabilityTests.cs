@@ -269,20 +269,31 @@ public class UsabilityTests
         }
     }
 
-    [Theory]
-    [InlineData("a.stl|foto.jpg|note.txt|extra.zip", null, "1 modello")]
-    [InlineData("a.stl|b.STL|c.step|foto.jpg|leggimi.pdf", "3 file", "2 STL, 1 STEP")]
-    [InlineData("a.scad|b.3mf", "2 file", "1 3MF, 1 SCAD")]
-    [InlineData("a.stl|b.stl", "2 file", "2 STL")]
-    public void A_card_counts_only_the_files_the_project_is_made_of(string files, string? badge, string types)
+    private static ThreeDHelper.Core.Library.Project Made(string root, string files) => new()
     {
-        var project = new ThreeDHelper.Core.Library.Project
-        {
-            Root = @"C:\libreria", RelativePath = "gancio", Name = "gancio", Category = "", Metadata = new(),
-            Files = [.. files.Split('|').Select(f => new ThreeDHelper.Core.Library.ProjectFile(f, ThreeDHelper.Core.Library.FileKinds.Of(f), 1, default))],
-        };
-        var card = new ProjectCard(project);
-        Assert.Equal((badge, types), (card.PartsBadge, card.Models));
-        Assert.Contains(badge is null ? types : $"{badge}: {types}", card.FullName);
+        Root = root, RelativePath = "gancio", Name = "gancio", Category = "", Metadata = new(),
+        Files = [.. files.Split('|').Select(f => new ThreeDHelper.Core.Library.ProjectFile(f, ThreeDHelper.Core.Library.FileKinds.Of(f), 1, default))],
+    };
+
+    [Theory]
+    [InlineData("a.stl|foto.jpg|note.txt|extra.zip", null, "1 modello", "1 modello")]
+    [InlineData("a.stl|b.STL|c.step|foto.jpg|leggimi.pdf", "3", "3 file", "3 file: 2 STL, 1 STEP")]
+    [InlineData("a.scad|b.3mf", "2", "2 file", "2 file: 1 3MF, 1 SCAD")]
+    public void A_card_counts_only_the_files_the_project_is_made_of(string files, string? badge, string size, string parts)
+    {
+        var card = new ProjectCard(Made(@"C:\libreria", files));
+        Assert.Equal((badge, size, parts), (card.PartsBadge, card.Size, card.Parts));
+        Assert.Contains(parts, card.FullName);
+    }
+
+    [Fact]
+    public void Copies_are_described_with_facts_only()
+    {
+        var card = new ProjectCard(Made(@"C:\libreria", "a.stl|b.stl|c.stl"));
+        var other = Made(@"D:\officina", "a.stl|b.stl");
+        card.Duplicates = [new(other, 2)];
+        Assert.Equal((null, "2 modelli uguali in «officina»"), (card.DuplicateBadge, card.DuplicateLabel));
+        card.Duplicates = [new(other)];
+        Assert.Equal(("In più cartelle", "già presente in «officina»"), (card.DuplicateBadge, card.DuplicateLabel));
     }
 }

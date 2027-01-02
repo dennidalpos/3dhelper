@@ -7,15 +7,16 @@ using ThreeDHelper.Ui.ViewModels;
 namespace ThreeDHelper.Ui.Views;
 
 /// <summary>Una copia del progetto tra cui scegliere.</summary>
-public sealed partial class UnifyChoice(Project project, bool isCertain, bool isAvailable) : ObservableObject
+/// <param name="sharedModels">Zero se è lo stesso progetto, altrimenti quanti modelli ha in comune.</param>
+public sealed partial class UnifyChoice(Project project, int sharedModels, bool isAvailable) : ObservableObject
 {
     public Project Project { get; } = project;
     public bool IsAvailable { get; } = isAvailable;
     public string Title => $"{Labels.RootLabel(Project.Root)} · {Project.Files.Count} file";
     public string Folder => Path.Combine(Project.Root, Project.RelativePath);
-    public string Note => !IsAvailable ? "Cartella non disponibile: resta fuori." : isCertain ? "" : "Forse lo stesso progetto: i modelli coincidono solo in parte. Controlla prima di unificare.";
+    public string Note => !IsAvailable ? "Cartella non disponibile: resta fuori." : sharedModels == 0 ? "" : $"{sharedModels} modelli uguali, gli altri no. Controlla prima di unificare.";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanExclude))] public partial bool Keep { get; set; }
-    [ObservableProperty] public partial bool Include { get; set; } = isCertain && isAvailable;
+    [ObservableProperty] public partial bool Include { get; set; } = sharedModels == 0 && isAvailable;
     /// <summary>La copia tenuta fa sempre parte dell'unificazione.</summary>
     public bool CanExclude => !Keep;
     partial void OnKeepChanged(bool value) => Include |= value;

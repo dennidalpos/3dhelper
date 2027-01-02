@@ -9,7 +9,8 @@ internal static class Labels
 {
     /// <summary>Nome leggibile di una cartella della libreria; il percorso completo resta nel tooltip.</summary>
     public static string RootLabel(string root) => Path.GetFileName(root.TrimEnd('\\')) is { Length: > 0 } name ? name : root;
-    public static string Duplicate(ProjectCopy copy) => $"{(copy.IsCertain ? "" : "forse ")}già presente in «{RootLabel(copy.Project.Root)}»";
+    /// <summary>Solo fatti: lo stesso progetto, oppure quanti modelli uguali ci sono nell'altra copia.</summary>
+    public static string Duplicate(ProjectCopy copy) => $"{(copy.IsCertain ? "già presente" : $"{copy.SharedModels} modelli uguali")} in «{RootLabel(copy.Project.Root)}»";
     public static string Count(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
     public static string Projects(int n) => Count(n, "progetto", "progetti");
     public static string Models(int n) => Count(n, "modello", "modelli");

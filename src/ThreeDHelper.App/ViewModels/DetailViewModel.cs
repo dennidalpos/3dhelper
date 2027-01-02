@@ -82,7 +82,7 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     public bool IsAvailable { get; }
     /// <summary>Lo stesso progetto nelle altre cartelle della libreria.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(DuplicateText)), NotifyCanExecuteChangedFor(nameof(UnifyCommand))] public partial IReadOnlyList<ProjectCopy> Copies { get; set; } = [];
-    public string? DuplicateText => Copies.Count == 0 ? null : $"Progetto {Labels.Duplicate(Copies[0])}{(Copies.Count == 1 ? "" : $" e {Labels.Count(Copies.Count - 1, "altra copia", "altre copie")}")}";
+    public string? DuplicateText => Copies.Count == 0 ? null : $"{(Copies[0].IsCertain ? "Progetto " : "")}{Labels.Duplicate(Copies[0])}{(Copies.Count == 1 ? "" : $" e {Labels.Count(Copies.Count - 1, "altra copia", "altre copie")}")}";
     /// <summary>L'ultima unificazione o importazione di questo progetto, se si può ancora annullare.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(UnifiedText), nameof(UndoLabel), nameof(UndoHint)), NotifyCanExecuteChangedFor(nameof(UndoUnifyCommand))] public partial Unification? Unified { get; set; }
     public string UndoLabel => Unified is { IsImport: true } ? "Annulla importazione…" : "Annulla unificazione…";
@@ -433,8 +433,8 @@ public sealed partial class DetailViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanUnify))]
     private async Task UnifyAsync()
     {
-        var choices = new List<Views.UnifyChoice> { new(Project, true, true) { Keep = true } };
-        choices.AddRange(Copies.Select(c => new Views.UnifyChoice(c.Project, c.IsCertain, _library.IsAvailable(c.Project))));
+        var choices = new List<Views.UnifyChoice> { new(Project, 0, true) { Keep = true } };
+        choices.AddRange(Copies.Select(c => new Views.UnifyChoice(c.Project, c.SharedModels, _library.IsAvailable(c.Project))));
         var dialog = new Views.UnifyDialog(choices) { Owner = System.Windows.Application.Current.MainWindow };
         if ((Views.UnifyDialog.ShowHook is { } hook ? hook(dialog) : dialog.ShowDialog()) != true || dialog.Keep is not { } keep || !await _library.ConfirmLeaveAsync()) return;
         await _library.UnifyAsync(keep, dialog.Others);
