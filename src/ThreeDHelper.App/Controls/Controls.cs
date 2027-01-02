@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
@@ -45,6 +46,29 @@ public sealed class EmptyState : Control
     public string? Text { get => (string?)GetValue(TextProperty); set => SetValue(TextProperty, value); }
     public string? Action { get => (string?)GetValue(ActionProperty); set => SetValue(ActionProperty, value); }
     public ICommand? Command { get => (ICommand?)GetValue(CommandProperty); set => SetValue(CommandProperty, value); }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    /// <summary>I testi dentro un modello di controllo non arrivano agli screen reader: li legge come nome del riquadro.</summary>
+    private sealed class Peer(EmptyState owner) : FrameworkElementAutomationPeer(owner)
+    {
+        protected override string GetClassNameCore() => nameof(EmptyState);
+
+        private bool HasAction => !string.IsNullOrEmpty(((EmptyState)Owner).Action);
+
+        // Con un pulsante dentro è un gruppo, altrimenti un semplice testo.
+        protected override AutomationControlType GetAutomationControlTypeCore() => HasAction ? AutomationControlType.Group : AutomationControlType.Text;
+
+        // Senza azione il pulsante è nascosto, ma WPF lo elencherebbe comunque.
+        protected override List<AutomationPeer>? GetChildrenCore() => HasAction ? base.GetChildrenCore() : null;
+
+        protected override string GetNameCore()
+        {
+            if (base.GetNameCore() is { Length: > 0 } name) return name;
+            var state = (EmptyState)Owner;
+            return string.Join(". ", new[] { state.Title, state.Text }.Where(t => !string.IsNullOrEmpty(t)));
+        }
+    }
 }
 
 /// <summary>Campo di ricerca con suggerimento.</summary>

@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using ThreeDHelper.Core.Geometry;
 using ThreeDHelper.Infrastructure;
+using ThreeDHelper.Ui.Controls;
 using ThreeDHelper.Ui.ViewModels;
 using ThreeDHelper.Ui.Views;
 
@@ -116,6 +117,23 @@ public class ViewTests
             Assert.Empty(unnamed.Distinct());
         }
         finally { window.Close(); }
+    });
+
+    [Theory]
+    [InlineData("Vuoto", "Trascina un file.", "Importa…", "Vuoto. Trascina un file.", AutomationControlType.Group)]
+    [InlineData(null, "Seleziona un progetto.", null, "Seleziona un progetto.", AutomationControlType.Text)]
+    public Task Empty_pages_are_read_by_screen_readers(string? title, string text, string? action, string name, AutomationControlType type) => Wpf.RunAsync(() =>
+    {
+        var state = new EmptyState { Title = title, Text = text, Action = action };
+        var window = Show(state, new object());
+        try
+        {
+            var peer = UIElementAutomationPeer.CreatePeerForElement(state);
+            Assert.Equal((name, type, true, true), (peer.GetName(), peer.GetAutomationControlType(), peer.IsControlElement(), peer.IsContentElement()));
+            Assert.Equal(action is null ? 0 : 1, (peer.GetChildren() ?? []).Count(c => c.GetAutomationControlType() == AutomationControlType.Button));
+        }
+        finally { window.Close(); }
+        return Task.CompletedTask;
     });
 
     [Fact]

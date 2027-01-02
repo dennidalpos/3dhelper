@@ -254,8 +254,9 @@ internal static class Groups
         d.Start("vuota", [empty], width: 1000, height: 700);
         d.Check("libreria vuota", () => 
         {
-            // Questi testi oggi mancano nella vista per l'Assistente vocale: si cercano in quella completa.
-            Until(() => Raw(d.Window).Any(e => e.Current.Name == "La libreria è vuota" && !e.Current.IsOffscreen));
+            // Find cerca nella vista per l'Assistente vocale: i testi devono arrivare anche lì.
+            Until(() => d.IsShown("La libreria è vuota. Trascina qui uno ZIP, un modello o una cartella, oppure scegli i file."));
+            Until(() => d.IsShown("Seleziona un progetto per vederlo in 3D."));
             d.Shot("libreria-vuota");
         });
         d.Stop();

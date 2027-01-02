@@ -13,7 +13,7 @@
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <DockPanel ToolTip="{Binding Path}">
-                            <RadioButton IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}, Mode=OneWay}" IsHitTestVisible="False" Focusable="False" MinWidth="0" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <RadioButton IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}, Mode=OneWay}" AutomationProperties.Name="{Binding Title}" IsHitTestVisible="False" Focusable="False" MinWidth="0" VerticalAlignment="Center" Margin="0,0,8,0" />
                             <StackPanel>
                                 <TextBlock Text="{Binding Title}" />
                                 <TextBlock Text="{Binding Path}" Style="{StaticResource Secondary}" />
