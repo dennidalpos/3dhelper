@@ -94,6 +94,52 @@ public class ViewTests
     });
 
     [Fact]
+    public Task The_tree_shows_where_the_open_project_is() => Wpf.RunAsync(async () =>
+    {
+        using var hooks = new DialogHooks(null);
+        using var app = new AppHarness();
+        for (var i = 0; i < 80; i++) app.Temp.AddModel($@"casa\pezzo_{i:00}\files\a.stl");
+        app.Temp.AddModel(@"zeta\interna\ultimo\files\a.stl");
+        await app.OpenAsync();
+        var library = app.Library;
+        var view = new LibraryView();
+        var window = Show(view, library);
+        try
+        {
+            TreeNode? Current() => Flat(library.Tree).SingleOrDefault(n => n.IsCurrent);
+            string[] Path() => [.. Flat(library.Tree).Where(n => n.IsOnPath).Select(n => n.Path)];
+            ProjectCard Card(string path) => library.Cards.Single(c => c.Project.RelativePath == path);
+            bool InView() => All<TreeViewItem>(view).FirstOrDefault(t => (t.DataContext as TreeNode)?.IsCurrent == true) is { } row
+                && row.TransformToAncestor(view.Folders).Transform(default).Y is >= 0 and var y && y + row.ActualHeight <= view.Folders.ActualHeight;
+            Assert.Null(Current());
+
+            library.SelectedCard = Card(@"casa\pezzo_79");
+            Assert.Equal(@"casa\pezzo_79", Current()!.Path);
+            Assert.Equal(["", "casa", @"casa\pezzo_79"], Path());
+            await Wpf.WaitUntilAsync(InView);
+            Assert.Equal(81, library.View.Cast<object>().Count()); // il filtro non cambia
+
+            library.SelectedCard = Card(@"zeta\interna\ultimo");
+            Assert.Equal(["", "zeta", @"zeta\interna", @"zeta\interna\ultimo"], Path());
+            await Wpf.WaitUntilAsync(InView);
+
+            // Una rilettura conserva l'evidenziazione e non riapre un ramo chiuso a mano.
+            Wpf.CategoryNode(library, "zeta").IsExpanded = false;
+            app.Temp.AddModel(@"casa\nuovo\files\a.stl");
+            await library.RescanAsync();
+            Assert.Equal(@"zeta\interna\ultimo", Current()!.Path);
+            Assert.False(Wpf.CategoryNode(library, "zeta").IsExpanded);
+
+            // Un filtro che nasconde il progetto lo lascia aperto, quindi evidenziato.
+            library.SearchText = "nuovo";
+            Assert.Equal(@"zeta\interna\ultimo", Current()!.Path);
+        }
+        finally { window.Close(); }
+
+        static IEnumerable<TreeNode> Flat(IEnumerable<TreeNode> nodes) => nodes.SelectMany(n => Flat(n.Children).Prepend(n));
+    });
+
+    [Fact]
     public Task Every_control_has_an_accessible_name() => Wpf.RunAsync(async () =>
     {
         using var hooks = new DialogHooks(null);

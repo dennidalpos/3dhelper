@@ -33,11 +33,21 @@
                         <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
                         <Setter Property="MinHeight" Value="28" />
                         <Setter Property="AutomationProperties.Name" Value="{Binding Text}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                <Setter Property="AutomationProperties.ItemStatus" Value="Progetto aperto" />
+                            </DataTrigger>
+                        </Style.Triggers>
                     </Style>
                 </TreeView.ItemContainerStyle>
                 <TreeView.ItemTemplate>
                     <HierarchicalDataTemplate DataType="{x:Type vm:TreeNode}" ItemsSource="{Binding Children}">
-                        <TextBlock Text="{Binding Text}" FontWeight="{Binding Weight}" Opacity="{Binding Opacity}" ToolTip="{Binding Tip}" />
+                        <!-- Barra e sfondo seguono il progetto aperto; il colore di selezione resta alla voce che filtra l'elenco. -->
+                        <Grid ToolTip="{Binding Tip}">
+                            <Rectangle x:Name="Tint" Fill="{DynamicResource AccentFillColorDefaultBrush}" Opacity="0.25" RadiusX="3" RadiusY="3" Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVisible}}" />
+                            <Rectangle x:Name="Bar" Fill="{DynamicResource AccentFillColorDefaultBrush}" Width="3" RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Left" Visibility="{Binding IsOnPath, Converter={StaticResource BoolToVisible}}" />
+                            <TextBlock Text="{Binding Text}" FontWeight="{Binding Weight}" Opacity="{Binding Opacity}" Margin="7,2,6,2" />
+                        </Grid>
                     </HierarchicalDataTemplate>
                 </TreeView.ItemTemplate>
             </TreeView>

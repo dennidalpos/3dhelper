@@ -114,6 +114,10 @@ public sealed partial class TreeNode(NodeKind kind, string label, string path) :
     public ObservableCollection<TreeNode> Children { get; } = [];
     [ObservableProperty] public partial bool IsExpanded { get; set; }
     [ObservableProperty] public partial bool IsSelected { get; set; }
+    /// <summary>È il progetto aperto.</summary>
+    [ObservableProperty] public partial bool IsCurrent { get; set; }
+    /// <summary>È il progetto aperto o una delle voci che lo contengono.</summary>
+    [ObservableProperty] public partial bool IsOnPath { get; set; }
 
     public bool IsSame(TreeNode? other) => other is not null && Kind == other.Kind && Label == other.Label
         && Path.Equals(other.Path, StringComparison.OrdinalIgnoreCase) && Root.Equals(other.Root, StringComparison.OrdinalIgnoreCase);
@@ -1159,6 +1163,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             else _node = selected; // un progetto può aver cambiato categoria
             selected.IsSelected = true;
         }
+        ShowPosition();
 
         TreeNode Node(string path)
         {
@@ -1185,6 +1190,43 @@ public sealed partial class LibraryViewModel : ObservableObject, IDisposable
             foreach (var n in list)
                 if ((n.IsSame(_node) ? n : Find(n.Children)) is { } found) return found;
             return null;
+        }
+    }
+
+    private List<TreeNode> _position = [];
+    private string? _shownPosition;
+    /// <summary>La vista la collega allo scorrimento dell'albero: voci dalla sezione al progetto aperto.</summary>
+    internal Action<IReadOnlyList<TreeNode>>? RevealPosition { get; set; }
+
+    partial void OnDetailChanged(DetailViewModel? value) => ShowPosition();
+
+    /// <summary>Evidenzia nell'albero dove si trova il progetto aperto. La voce scelta, che filtra l'elenco, non cambia.</summary>
+    private void ShowPosition()
+    {
+        foreach (var node in _position) (node.IsCurrent, node.IsOnPath) = (false, false);
+        _position = Detail is { } open ? Trail(Tree, open.Project) : [];
+        if (_position.Count == 0)
+        {
+            if (Detail is null) _shownPosition = null;
+            return;
+        }
+        foreach (var node in _position) node.IsOnPath = true;
+        _position[^1].IsCurrent = true;
+        // I rami si aprono solo quando il progetto o la sua categoria cambiano: una rilettura non riapre quelli chiusi a mano.
+        var place = $"{Key(Detail!.Project)}|{Detail.Project.Category}";
+        if (place != _shownPosition)
+            foreach (var node in _position.SkipLast(1)) node.IsExpanded = true;
+        _shownPosition = place;
+        if (_position.SkipLast(1).All(n => n.IsExpanded)) RevealPosition?.Invoke(_position);
+
+        static List<TreeNode> Trail(IEnumerable<TreeNode> nodes, Project project)
+        {
+            foreach (var node in nodes)
+            {
+                if (node.Kind == NodeKind.Project && node.Root.Equals(project.Root, StringComparison.OrdinalIgnoreCase) && node.Path.Equals(project.RelativePath, StringComparison.OrdinalIgnoreCase)) return [node];
+                if (Trail(node.Children, project) is { Count: > 0 } inner) return [node, .. inner];
+            }
+            return [];
         }
     }
 
